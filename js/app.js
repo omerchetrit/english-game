@@ -603,6 +603,8 @@
       else if (ev === 'gem') { run.gems++; run.score += 10; G.sfx.coin(run.gems % 5); }
       else if (ev === 'pass') { run.pass++; run.score += 5; say('עקיפה! +5'); }
       else if (ev === 'nitro') { G.sfx.boost(); say('ניטרו חינם!'); }
+      else if (ev === 'junction') { say('❮  צומת! בחר צד  ❯', 'turn'); msgT = 3.2; G.sfx.almost(); }
+      else if (ev === 'turning') { say(d.dir > 0 ? 'פונים ימינה  ❯❯' : '❮❮  פונים שמאלה', 'turn'); G.sfx.boost(); }
       else if (ev === 'turn') { say(d.dir > 0 ? (d.sharp ? 'פנייה חדה ימינה  ❯❯' : 'פנייה ימינה  ❯') : (d.sharp ? '❮❮  פנייה חדה שמאלה' : '❮  פנייה שמאלה'), 'turn'); }
     });
     bumpFuel();
