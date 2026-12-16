@@ -13,9 +13,9 @@
       days: {}, missions: {}, chests: {}, log: [], reports: [], tests: [],
       rewards: [{ id: 'r1', name: '30 דקות מסך נוספות', cost: 600 }, { id: 'r2', name: 'ערב פיצה', cost: 2000 }],
       requests: [], pin: '123456',
-      settings: { prompt: 'en', fuelMul: 1, rate: 0.9, sound: true, ai: true, voice: 'auto' },
+      settings: { prompt: 'en', playMin: 3, rate: 0.9, sound: true, ai: true, voice: 'auto' },
       badges: {}, seenIntro: false, mastered: {},
-      fuel: 30, up: {}, drive: { best: 0, bestScore: 0, runs: 0 }
+      fuel: 60, up: {}, drive: { best: 0, bestScore: 0, runs: 0 }
     };
   }
 

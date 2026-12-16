@@ -223,10 +223,12 @@ function buildCar(eq, lod) {
 let renderer, composer, bloom, scene, camera, canvas, W = 0, H = 0, clock;
 let city = CITIES.city_downtown, cityId = 'city_downtown';
 let speed = 15, target = 15, boostT = 0, shake = 0, dist = 0, fovKick = 0, panelTop = 0, viewOff = 0, mode = 'show';
+let roadGlow = null, qLevel = 0, perfT = 0, perfN = 0, lastDraw = 0;
+const MOBILE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 let cubeRT = null, cubeCam = null, staticEnv = null, grainPass = null;
 let car, carMirror, carKey = '', glowMesh, glowLight, headSpot, lampLight, shadowMesh;
 let world = {}, scroll = [], PERIOD = 300, quality = 1.5, slow = 0, frames = 0;
-const drive = { boost: false, on: false, stopped: false, x: 0, steer: 0, steerS: 0, top: 28, handling: 7, nitro: 0, inv: 0, curveT: 3, curveTarget: 0, cb: null, dist: 0 };
+const drive = { brake: false, vx: 0, boost: false, on: false, stopped: false, x: 0, steer: 0, steerS: 0, top: 28, handling: 7, nitro: 0, inv: 0, curveT: 3, curveTarget: 0, cb: null, dist: 0 };
 let actors = null, traffic = [], works = [], gems = [], nitros = [];
 const LANES = [-5, 0, 5];
 // T-junctions: the street ends at a cross street and the player turns 90 degrees left or right (chosen by lane / steering).
@@ -497,15 +499,16 @@ function initActors() {
   actors = new THREE.Group(); turnRoot.add(actors);
   const kinds = ['car_coupe', 'car_hatch', 'car_muscle', 'car_scooter', 'car_coupe', 'car_hatch', 'car_muscle'];
   kinds.forEach((k, i) => {
-    const g = buildCar({ car: k, paint: TRAFFIC_COLORS[i % TRAFFIC_COLORS.length], glow: '' }, true), mir = g.clone(true); mir.scale.y = -1;
-    const sh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, g.userData.L * 1.25).rotateX(-Math.PI / 2), bend(new THREE.MeshBasicMaterial({ map: shared().glow, color: '#000000', transparent: true, opacity: 0.8, depthWrite: false }))); sh.position.y = 0.02; sh.renderOrder = 3; g.add(sh);
+    const g = buildCar({ car: k, paint: TRAFFIC_COLORS[i % TRAFFIC_COLORS.length], glow: '' }, true), mir = new THREE.Group();
+    const sh = new THREE.Group(), sd = new THREE.Mesh(new THREE.PlaneGeometry(3.2, g.userData.L * 1.25).rotateX(-Math.PI / 2), bend(new THREE.MeshBasicMaterial({ map: shared().glow, color: '#000000', transparent: true, opacity: 0.8, depthWrite: false }))); sd.position.y = 0.02; sd.renderOrder = 3; sh.add(sd);
+    const tg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 5).rotateX(-Math.PI / 2), bend(new THREE.MeshBasicMaterial({ map: shared().glow, color: new THREE.Color('#ff1020').multiplyScalar(0.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))); tg.position.set(0, 0.035, 3.8); tg.renderOrder = 4; sh.add(tg); g.add(sh);
     actors.add(g); actors.add(mir);
     traffic.push({ g, mir, kind: k, i, x: LANES[i % 3], lane: i % 3, z: -40 - i * 36, v: 10 + Math.random() * 7, L: g.userData.L, passed: false });
   });
   // swap in the realistic models when they finish loading
   loadModels(() => {
     carKey = '';
-    if (MODELS.lod) traffic.forEach((c) => { const sh = c.g.children[c.g.children.length - 1]; actors.remove(c.g); actors.remove(c.mir); disposeCar(c.g); const g = buildCar({ car: c.kind, paint: TRAFFIC_COLORS[c.i % TRAFFIC_COLORS.length], glow: '' }, true), mir = g.clone(true); mir.scale.y = -1; g.add(sh); actors.add(g); actors.add(mir); c.g = g; c.mir = mir; c.L = g.userData.L; });
+    if (MODELS.lod) traffic.forEach((c) => { const sh = c.g.children[c.g.children.length - 1]; actors.remove(c.g); actors.remove(c.mir); disposeCar(c.g); const g = buildCar({ car: c.kind, paint: TRAFFIC_COLORS[c.i % TRAFFIC_COLORS.length], glow: '' }, true), mir = new THREE.Group(); g.add(sh); actors.add(g); actors.add(mir); c.g = g; c.mir = mir; c.L = g.userData.L; });
   });
   // roadworks: a barrier with a blinking lamp and a diagonal row of cones, closing one lane
   const stripe = canvasTex(128, 32, (x) => { x.fillStyle = '#f2f2f2'; x.fillRect(0, 0, 128, 32); x.fillStyle = '#e02a1a'; for (let k = -1; k < 6; k++) { x.beginPath(); x.moveTo(k * 28, 32); x.lineTo(k * 28 + 14, 32); x.lineTo(k * 28 + 30, 0); x.lineTo(k * 28 + 16, 0); x.fill(); } });
@@ -546,7 +549,10 @@ function updateActors(dt, t, dz, px) {
     c.g.position.set(c.x, 0, c.z); c.mir.position.set(c.x, 0, c.z); c.g.rotation.y = c.mir.rotation.y = (LANES[c.lane] - c.x) * -0.03;
     if (D && cv) {
       if (!c.passed && c.z > 4) { c.passed = true; drive.cb && drive.cb('pass'); }
-      if (drive.inv <= 0 && Math.abs(c.x - px) < 1.8 && Math.abs(c.z) < (c.L + car.userData.L) / 2 * 0.86) { crash(); c.z -= 14; c.v = Math.max(c.v, speed + 6); }
+      if (drive.inv <= 0 && Math.abs(c.x - px) < 1.85 && Math.abs(c.z) < (c.L + car.userData.L) / 2 * 0.86) {
+        if (Math.abs(c.x - px) > 1.15 || c.z > -1) { const sd = px > c.x ? 1 : -1; drive.vx = sd * 5; drive.x += sd * 0.25; c.lane = Math.max(0, Math.min(2, c.lane - sd)); speed *= 0.88; shake = 6; drive.inv = 0.5; drive.cb && drive.cb('scrape'); }
+        else { crash(); c.z -= 12; c.v = Math.max(c.v, speed + 8); }
+      }
     }
   });
   if (!drive.on) return;
@@ -562,7 +568,7 @@ function updateActors(dt, t, dz, px) {
   gems.forEach((g) => { g.z += dz; if (jHide && g.z < jn.z + 12) g.o.visible = false; if (g.z > 12) { g.z = -190 - Math.random() * 90; g.x = LANES[Math.floor(Math.random() * 3)] + (Math.random() - 0.5) * 2; g.o.visible = true; } g.o.position.set(g.x, 0.9 + Math.sin(t * 3 + g.x) * 0.12, g.z); g.o.rotation.y = t * 2.5; if (D && g.o.visible && Math.abs(g.x - px) < 1.5 && Math.abs(g.z) < 2.4) { g.o.visible = false; drive.cb && drive.cb('gem'); } });
   nitros.forEach((n) => { n.z += dz; if (jHide && n.z < jn.z + 12) n.o.visible = false; if (n.z > 12) { n.z = -420 - Math.random() * 320; n.x = LANES[Math.floor(Math.random() * 3)]; n.o.visible = true; } n.o.position.set(n.x, 1.0, n.z); n.o.rotation.y = t * 3; if (D && n.o.visible && Math.abs(n.x - px) < 1.6 && Math.abs(n.z) < 2.4) { n.o.visible = false; drive.nitro = 2.8; shake = 5; drive.cb && drive.cb('nitro'); } });
 }
-function crash() { speed *= 0.3; shake = 16; drive.inv = 1.3; drive.nitro = 0; drive.cb && drive.cb('crash'); }
+function crash() { speed *= 0.5; shake = 16; drive.inv = 1.3; drive.nitro = 0; drive.cb && drive.cb('crash'); }
 
 function assignWord(sg) {
   const w = world.words[world.wordI % world.words.length], col = city.neon[world.wordI % city.neon.length]; world.wordI++;
@@ -576,8 +582,13 @@ function ensureCar() {
   carKey = key;
   [car, carMirror].forEach((c) => { if (c) { scene.remove(c); disposeCar(c); } });
   car = buildCar(eq); scene.add(car);
-  carMirror = car.clone(true); carMirror.scale.y = -1; scene.add(carMirror);
-  carMirror.userData.wheels = []; carMirror.traverse((o) => { if (o.name === 'wheel') carMirror.userData.wheels.push(o); });
+  carMirror = new THREE.Group(); carMirror.userData.wheels = []; scene.add(carMirror);
+  if (!roadGlow) {
+    const mk = (col, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shared().glow, color: new THREE.Color(col).multiplyScalar(k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.renderOrder = 4; scene.add(m); return m; };
+    roadGlow = { tail: mk('#ff1020', 0.55), head: mk('#fff0c8', 0.5) };
+  }
+  roadGlow.tail.scale.set(3.4, 1, 5); roadGlow.tail.position.set(0, 0.035, car.userData.L / 2 + 1.6);
+  roadGlow.head.scale.set(6, 1, 12); roadGlow.head.position.set(0, 0.035, -car.userData.L / 2 - 6);
   const S = shared(), gl = (G.item(eq.glow) || {}).color;
   if (!shadowMesh) { shadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: S.glow, color: '#000000', transparent: true, opacity: 0.85, depthWrite: false })); shadowMesh.renderOrder = 3; scene.add(shadowMesh); }
   shadowMesh.scale.set(3.2, 1, car.userData.L * 1.25); shadowMesh.position.y = 0.02;
@@ -589,6 +600,12 @@ function ensureCar() {
   headSpot.position.set(0, 0.75, car.userData.frontZ); headSpot.target.position.set(0, 0, car.userData.frontZ - 16);
 }
 
+function setQuality(l) {
+  qLevel = l; quality = [1.5, 1.15, 1, 0.8][l]; world.lowQ = l >= 1;
+  if (bloom) bloom.enabled = l < 2; if (grainPass) grainPass.enabled = l < 2;
+  if (l >= 1 && scene && staticEnv) scene.environment = staticEnv;
+  if (renderer) resize();
+}
 function resize() {
   const r = canvas.getBoundingClientRect(); if (!r.width) return;
   W = r.width; H = r.height;
@@ -600,15 +617,19 @@ function resize() {
 function frame() {
   requestAnimationFrame(frame);
   if (!W || document.hidden) return;
+  // outside the driving game the scene is a backdrop: draw it at ~30 fps so typing stays instant
+  const nowMs = performance.now(); if (!drive.on && nowMs - lastDraw < 30) return; lastDraw = nowMs;
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
   // adaptive quality for slow phones
-  frames++; if (frames > 60 && frames < 400) { if (dt > 0.03) slow++; if (frames === 399 && slow > 150 && quality > 1) { quality = 1; bloom.strength = 0.6; traffic.forEach((c) => { c.mir.visible = false; }); world.lowQ = true; resize(); } }
+  // adaptive quality: step down whenever the average frame is slow (never back up, to avoid flicker)
+  frames++; perfT += dt; perfN++;
+  if (perfN >= 50) { const avg = perfT / perfN; perfT = perfN = 0; if (frames > 60 && avg > (drive.on ? 0.024 : 0.04) && qLevel < 3) setQuality(qLevel + 1); }
   if (drive.on) {
     drive.nitro = Math.max(0, drive.nitro - dt); drive.inv = Math.max(0, drive.inv - dt);
     const fast = drive.nitro > 0 || drive.boost;
-    const tg = drive.stopped ? 0 : drive.top * (drive.nitro > 0 ? 1.6 : drive.boost ? 1.45 : 1);
+    const tg = drive.stopped ? 0 : drive.top * (drive.nitro > 0 ? 1.6 : drive.boost ? 1.45 : drive.brake ? 0.35 : 1);
     const jAp = jn.on && jn.phase !== 'exit', cap = jAp ? 12 + Math.max(0, -jn.z - 5) * 0.34 : 1e9;
-    speed += Math.max(-(drive.stopped ? 9 : 22) * dt, Math.min((fast ? 24 : 5.5) * dt, Math.min(tg, cap) - speed));
+    speed += Math.max(-(drive.stopped ? 9 : 22) * dt, Math.min((fast ? 24 : 7) * dt, Math.min(tg, cap) - speed));
     if (jAp) { drive.curveTarget = 0; drive.curveT = 2; if (jn.z > -170) uCurve.value *= Math.pow(0.05, dt); }
     // turns: straight / bend / sharp bend, alternating direction often (S-curves)
     drive.curveT -= dt; if (drive.curveT <= 0 && !drive.stopped) {
@@ -618,8 +639,12 @@ function frame() {
       if (drive.curveTarget !== 0 && drive.cb) drive.cb('turn', { dir: Math.sign(drive.curveTarget), sharp: Math.abs(drive.curveTarget) > 0.003 });
     }
     uCurve.value += (drive.curveTarget - uCurve.value) * Math.min(1, dt * 0.9);
-    drive.steerS += (drive.steer - drive.steerS) * Math.min(1, dt * 9);
-    drive.x += (drive.steerS * drive.handling * Math.min(1, speed / 9) - (uCurve.value / 0.0046) * 3.7 * Math.min(1.5, speed / 26)) * dt;
+    // analog steering with a little weight: input -> smoothed wheel -> lateral velocity
+    drive.steerS += (drive.steer - drive.steerS) * Math.min(1, dt * 12);
+    const want = drive.steerS * drive.handling * Math.min(1, speed / 8) * (1 + Math.min(0.5, speed / 80));
+    drive.vx += (want - drive.vx) * Math.min(1, dt * 8);
+    drive.x += (drive.vx - (uCurve.value / 0.0046) * 3.7 * Math.min(1.5, speed / 26)) * dt;
+    if (Math.abs(drive.x) > 6.2) { drive.vx *= 0.3; if (speed > 12) speed -= 10 * dt; }
     drive.x = Math.max(-6.2, Math.min(6.2, drive.x)); drive.dist += speed * dt;
   } else {
     if (boostT > 0) { boostT -= dt; if (boostT <= 0) target = mode === 'show' ? 15 : 24; }
@@ -661,15 +686,15 @@ function frame() {
   // car
   const hov = car.userData.hover, bob = hov ? 0.32 + Math.sin(t * 2.6) * 0.06 : Math.sin(t * 9) * 0.004 * Math.min(1, speed / 20);
   const sway = drive.on ? drive.x : Math.sin(t * 0.5) * 0.35;
-  car.position.set(sway, bob, 0); car.rotation.set(-Math.min(0.03, fovKick * 0.003), drive.on ? -drive.steerS * 0.13 - uCurve.value * 55 - (jn.on && jn.phase === 'turn' ? jn.dir * Math.sin(jn.t * Math.PI) * 0.5 : 0) : -Math.cos(t * 0.5) * 0.02, (hov ? Math.sin(t * 1.3) * 0.03 : 0) + (drive.on ? drive.steerS * 0.05 : 0));
-  car.visible = carMirror.visible = !(drive.on && drive.inv > 0 && Math.sin(t * 40) > 0.3);
+  car.position.set(sway, bob, 0); car.rotation.set(-Math.min(0.03, fovKick * 0.003), drive.on ? -drive.vx * 0.028 - uCurve.value * 55 - (jn.on && jn.phase === 'turn' ? jn.dir * Math.sin(jn.t * Math.PI) * 0.5 : 0) : -Math.cos(t * 0.5) * 0.02, (hov ? Math.sin(t * 1.3) * 0.03 : 0) + (drive.on ? drive.vx * 0.008 : 0));
+  car.visible = !(drive.on && drive.inv > 0.5 && Math.sin(t * 40) > 0.3);
   updateActors(dt, t, dz, sway);
   world.props.forEach((p) => { p.z += dz; if (p.z > 45) p.z -= PERIOD; p.o.visible = !(jh && p.z < jcut + 10); p.o.position.set(p.x, 0, p.z); });
   if (drive.on && drive.cb) drive.cb('tick', { dt, speed, dist: drive.dist, nitro: drive.nitro > 0, boost: drive.boost && !drive.stopped, stopped: drive.stopped && speed < 0.5 });
   carMirror.position.set(sway, -bob, 0); carMirror.rotation.set(-car.rotation.x, car.rotation.y, -car.rotation.z);
   const wr = dist / 0.34 * (car.userData.model ? -1 : 1); car.userData.wheels.forEach((w) => { w.rotation.x = -wr; }); carMirror.userData.wheels.forEach((w) => { w.rotation.x = -wr; });
   const fl = drive.on ? ((drive.boost || drive.nitro > 0) && !drive.stopped ? 1 : 0) : Math.max(0, Math.min(1, (speed - 34) / 30)); [car, carMirror].forEach((c) => c.children.forEach((o) => { if (o.geometry && o.geometry.type === 'ConeGeometry') { o.visible = fl > 0.02; o.scale.set(1, fl * (1.6 + Math.random() * 0.8), 1); } }));
-  shadowMesh.position.x = glowMesh.position.x = glowLight.position.x = sway; shadowMesh.material.opacity = hov ? 0.45 : 0.85;
+  shadowMesh.position.x = glowMesh.position.x = glowLight.position.x = roadGlow.tail.position.x = roadGlow.head.position.x = sway; shadowMesh.material.opacity = hov ? 0.45 : 0.85;
   if (glowMesh.userData.c === 'rainbow') { glowMesh.material.color.setHSL((t * 0.25) % 1, 1, 0.55).multiplyScalar(0.8); glowLight.color.setHSL((t * 0.25) % 1, 1, 0.55); }
   headSpot.position.x = sway; headSpot.target.position.x = sway;
   // camera: showcase (menus) vs chase (playing)
@@ -677,7 +702,7 @@ function frame() {
   const tp = drive.on ? (portrait ? tmpV.set(sway * 0.75, 3.9, 11) : tmpV.set(sway * 0.75, 2.5, 8.2)) : mode === 'show' ? tmpV.set(5.6 + Math.sin(o) * 1.2, 1.35 + Math.sin(o * 0.7) * 0.2, 6.2 + Math.cos(o) * 0.8) : portrait ? tmpV.set(1.3 + Math.sin(o) * 0.4, 2.7, 10) : tmpV.set(2.4 + Math.sin(o) * 0.5, 1.9, 7.2);
   if (portrait && mode === 'show') tp.multiplyScalar(1.05);
   camPos.lerp(tp, Math.min(1, dt * 1.8));
-  camLook.lerp(drive.on ? tmpS.set(sway * 0.85 + uCurve.value * 900, 0.9, -9) : tmpS.set(sway * 0.6, 0.65, mode === 'show' ? -0.6 : -5), Math.min(1, dt * (drive.on ? 5 : 2)));
+  camLook.lerp(drive.on ? tmpS.set(sway * 0.85 + uCurve.value * 900 + drive.vx * 0.12, 0.9, -9) : tmpS.set(sway * 0.6, 0.65, mode === 'show' ? -0.6 : -5), Math.min(1, dt * (drive.on ? 5 : 2)));
   if (drive.on) camPos.lerp(tp, Math.min(1, dt * 3));
   camera.position.copy(camPos); camera.position.x += (Math.random() - 0.5) * shake * 0.02; camera.position.y += (Math.random() - 0.5) * shake * 0.02;
   camera.lookAt(camLook); if (drive.on) camera.rotateZ(-uCurve.value * 22); camera.fov = (portrait ? 58 : 46) + fovKick;
@@ -688,12 +713,12 @@ function frame() {
   if (Math.abs(viewOff) > 0.5) camera.setViewOffset(W, H, 0, viewOff, W, H);
   world.sky.position.copy(camera.position);
   // live reflections: the real street (signs, lamps, buildings) rendered into a cube map around the car
-  if (cubeCam && quality > 1 && frames % 6 === 0) {
+  if (cubeCam && qLevel === 0 && frames % (drive.on ? 8 : 12) === 0) {
     const hide = [car, carMirror, shadowMesh, glowMesh, world.rain].filter(Boolean), vis = hide.map((o) => o.visible);
     hide.forEach((o) => { o.visible = false; });
     scene.environment = staticEnv; cubeCam.position.set(sway, 1.1, 0); cubeCam.update(renderer, scene);
     hide.forEach((o, i) => { o.visible = vis[i]; }); scene.environment = cubeRT.texture;
-  } else if (cubeCam && quality <= 1 && scene.environment !== staticEnv) scene.environment = staticEnv;
+  } else if (cubeCam && qLevel > 0 && scene.environment !== staticEnv) scene.environment = staticEnv;
   if (grainPass) grainPass.uniforms.t.value = t;
   composer.render();
 }
@@ -711,7 +736,7 @@ function init3D(cv) {
   cubeRT = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }); cubeCam = new THREE.CubeCamera(0.3, 400, cubeRT);
   const out = new OutputPass(); composer.addPass(out); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
   if (G.st && G.st.equip && CITIES[G.st.equip.city]) { cityId = G.st.equip.city; city = CITIES[cityId]; }
-  buildWorld(); initActors(); resize();
+  buildWorld(); initActors(); setQuality(MOBILE ? 1 : 0);
   new ResizeObserver(resize).observe(canvas);
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
   requestAnimationFrame(frame);
@@ -760,9 +785,10 @@ G.sceneInit = function (cv) {
   G.sceneBump = () => { target = 5; boostT = 0.6; shake = 14; };
   G.sceneCruise = (v) => { if (drive.on) { drive.on = false; drive.cb = null; setDriveProps(false); resetJunction(); } mode = v <= 150 ? 'show' : 'chase'; target = mode === 'show' ? 15 : 24; };
   // free-drive mini game
-  G.driveStart = (o, cb) => { resetJunction(); jn.next = 40; Object.assign(drive, { on: true, boost: false, stopped: false, x: 0, steer: 0, steerS: 0, nitro: 0, inv: 1.5, dist: 0, curveT: 2, curveTarget: 0, top: o.top, handling: o.handling, cb }); mode = 'chase'; setDriveProps(true); traffic.forEach((c, i) => { c.z = -70 - i * 40; c.lane = i % 3; c.x = LANES[c.lane]; c.passed = false; }); };
+  G.driveStart = (o, cb) => { resetJunction(); jn.next = 40; Object.assign(drive, { on: true, boost: false, brake: false, vx: 0, stopped: false, x: 0, steer: 0, steerS: 0, nitro: 0, inv: 1.5, dist: 0, curveT: 2, curveTarget: 0, top: o.top, handling: o.handling, cb }); mode = 'chase'; setDriveProps(true); traffic.forEach((c, i) => { c.z = -70 - i * 40; c.lane = i % 3; c.x = LANES[c.lane]; c.passed = false; }); };
   G.driveSteer = (v) => { drive.steer = v; };
   G.driveBoost = (on) => { drive.boost = !!on; };
+  G.driveBrake = (on) => { drive.brake = !!on; };
   G.driveEnd = () => { drive.stopped = true; };
   G.drawPreview = preview;
 };

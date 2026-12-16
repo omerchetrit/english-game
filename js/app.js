@@ -40,7 +40,7 @@
     hud.innerHTML =
       '<div class="brand"><div class="lvl" style="--p:' + lp.pct.toFixed(0) + '"><b>' + lp.l + '</b></div>' +
       '<div class="rank"><b>' + esc(G.RANKS[lp.l - 1] || G.RANKS[G.RANKS.length - 1]) + '</b><small dir="ltr">' + lp.cur + ' / ' + lp.need + ' XP</small></div></div>' +
-      '<div class="pill fuel" id="fuelPill" aria-label="דלק">' + I.fuel + '<span id="fuelN">' + Math.round(G.st.fuel) + '</span></div>' +
+      '<div class="pill fuel" id="fuelPill" aria-label="דלק">' + I.fuel + '<span id="fuelN" dir="ltr">' + G.fmtFuel(G.st.fuel) + '</span></div>' +
       '<div class="pill coin" id="coinPill" aria-label="מטבעות">' + I.coin + '<span id="coinN">' + G.st.coins + '</span></div>' +
       '<button class="ibtn" id="sndBtn" aria-label="צליל">' + (G.st.settings.sound ? I.sound : I.mute) + '</button>' +
       '<button class="ibtn' + (pendingParent() ? ' dot' : '') + '" id="parBtn" aria-label="אזור הורים">' + I.lock + '</button>';
@@ -49,7 +49,7 @@
   }
   function pendingParent() { return G.st.requests.some(function (q) { return q.status === 'wait'; }) || !!G.st.pendingPaper; }
   function bumpCoins() { var n = $('#coinN'); if (n) n.textContent = G.st.coins; }
-  function bumpFuel(pulse) { var n = $('#fuelN'); if (n) n.textContent = Math.round(G.st.fuel); var p = $('#fuelPill'); if (p && pulse) { p.classList.remove('pulse'); void p.offsetWidth; p.classList.add('pulse'); } }
+  function bumpFuel(pulse) { var n = $('#fuelN'); if (n) n.textContent = G.fmtFuel(G.st.fuel); var p = $('#fuelPill'); if (p && pulse) { p.classList.remove('pulse'); void p.offsetWidth; p.classList.add('pulse'); } }
 
   function flyCoins(fromEl, n) {
     var pill = $('#coinPill'); if (!pill || !fromEl) return;
@@ -95,7 +95,7 @@
       '<div class="sheet stack"><div class="panel stack">' +
       (goal ? '<div class="row" style="justify-content:space-between"><span>היעד הבא: <b>' + esc(goal.he) + '</b></span><span class="coin" dir="ltr">' + Math.min(G.st.coins, goal.price) + ' / ' + goal.price + '</span></div><div class="bar gold"><i style="width:' + Math.min(100, G.st.coins / Math.max(1, goal.price) * 100) + '%"></i></div>' : '<div>קנית את כל מה שזמין כרגע! פריטים חדשים מגיעים כל שבוע.</div>') +
       '<button class="btn go big" id="goBtn">' + I.play + 'סע! סבב אימון</button>' +
-      (G.driveStart ? '<button class="btn cy big" id="drvBtn"' + (G.st.fuel < 3 ? ' disabled' : '') + '>' + I.wheel + 'נהיגה חופשית<span class="tank"><i style="width:' + (G.st.fuel / G.tankMax() * 100) + '%"></i></span><span dir="ltr" class="small">' + Math.round(G.st.fuel) + '/' + G.tankMax() + '</span></button>' + (G.st.fuel < 3 ? '<div class="note">המיכל ריק. כל תשובה נכונה בסבב אימון ממלאת דלק.</div>' : '') : '') +
+      (G.driveStart ? '<button class="btn cy big" id="drvBtn"' + (G.st.fuel < 3 ? ' disabled' : '') + '>' + I.wheel + 'נהיגה חופשית<span class="tank"><i style="width:' + (G.st.fuel / G.tankMax() * 100) + '%"></i></span><span dir="ltr" class="small">' + Math.round(G.st.fuel) + '/' + G.tankMax() + '</span></button>' + (G.st.fuel < 3 ? '<div class="note">המיכל ריק. כל תשובה נכונה בסבב אימון מוסיפה זמן נהיגה.</div>' : '') : '') +
       (capped ? '<div class="note">ענית היום על ' + G.FULL_Q + ' שאלות בתגמול מלא — מעכשיו רבע מטבעות ודלק. מחר הכל חוזר למלא. מוח שישן — זוכר יותר.</div>' : '<div class="note">' + (G.driveStart ? 'כל תשובה נכונה ממלאת דלק לנהיגה. ' : '') + 'היום: <span dir="ltr">' + (d.q || 0) + ' / ' + G.FULL_Q + '</span> שאלות בתגמול מלא.</div>') +
       '<div class="grid4">' +
       '<button class="tile" id="shopBtn">' + I.car + 'מוסך</button>' +
@@ -249,13 +249,13 @@
 
   // Keyboard (custom: no autocorrect leaks, big keys)
   var keyHandler = null;
-  function keyboard(onKey) {
+  function keyboard(onKey, withEnter) {
     var rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-    var html = '<div class="kb">' + rows.map(function (r, k) {
-      return '<div>' + (k === 2 ? '<button class="wide" data-k="back" aria-label="מחק">⌫</button>' : '') + r.split('').map(function (c) { return '<button data-k="' + c + '">' + c + '</button>'; }).join('') + (k === 2 ? '<button class="wide enter" data-k="enter" aria-label="בדוק">✓</button>' : '') + '</div>';
+    var html = (withEnter ? '<button class="btn cy big kbgo" data-k="enter">' + I.check + 'בדוק</button>' : '') + '<div class="kb">' + rows.map(function (r, k) {
+      return '<div>' + (k === 2 ? '<button class="wide" data-k="back" aria-label="מחק">⌫</button>' : '') + r.split('').map(function (c) { return '<button data-k="' + c + '">' + c + '</button>'; }).join('') + (k === 2 ? '<span class="wide"></span>' : '') + '</div>';
     }).join('') + '</div>';
     setTimeout(function () {
-      $$('.kb button').forEach(function (b) { b.onclick = function () { G.sfx.tap(); onKey(b.dataset.k); }; });
+      $$('.kb button, .kbgo').forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.classList.add('hit'); setTimeout(function () { b.classList.remove('hit'); }, 110); G.sfx.tap(); onKey(b.dataset.k); }); });
     }, 0);
     keyHandler = function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -303,7 +303,7 @@
         else if (k === 'enter') { if (typed.length) { keyHandler = null; answer(it, typed, $('#typed')); } return; }
         else if (typed.length < 20) typed += k;
         draw();
-      }));
+      }, true));
     bindHear(w, true); G.say(w);
     function draw() { $('#typed').innerHTML = esc(typed) + '<span class="caret"></span>'; }
     draw();
@@ -333,7 +333,7 @@
       R.combo++; R.best = Math.max(R.best, R.combo);
       if (R.combo % 5 === 0) { c += G.earn(G.EARN.combo5 * G.roundFactor()); }
       if (rec.mastered) { c += G.earn(G.EARN.mastered); R.mastered.push(w); }
-      var fu = (G.FUEL[it.mode] || 0) * (it.hint || it.retry ? 0.5 : 1) * G.roundFactor() * (G.st.settings.fuelMul || 1) + (rec.mastered ? G.FUEL.mastered : 0);
+      var fu = G.fuelPerAnswer(it.mode) * (it.hint || it.retry ? 0.5 : 1) * G.roundFactor() + (rec.mastered ? G.FUEL.mastered : 0);
       R.fuel += G.addFuel(fu); bumpFuel(true);
       R.coins += c;
       var d = G.dayRec();
@@ -538,37 +538,45 @@
   /* ---------------- Free drive (uses fuel earned by correct answers) ---------------- */
   var driveKeys = {};
   function steerFromKeys() { G.driveSteer && G.driveSteer((driveKeys.r ? 1 : 0) - (driveKeys.l ? 1 : 0)); }
-  document.addEventListener('keydown', function (e) { if (screen !== 'drive') return; if (e.key === 'ArrowLeft' || e.key === 'a') { driveKeys.l = 1; steerFromKeys(); e.preventDefault(); } if (e.key === 'ArrowRight' || e.key === 'd') { driveKeys.r = 1; steerFromKeys(); e.preventDefault(); } if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') { G.driveBoost && G.driveBoost(true); e.preventDefault(); } });
-  document.addEventListener('keyup', function (e) { if (e.key === 'ArrowLeft' || e.key === 'a') driveKeys.l = 0; if (e.key === 'ArrowRight' || e.key === 'd') driveKeys.r = 0; if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') G.driveBoost && G.driveBoost(false); if (screen === 'drive') steerFromKeys(); });
+  document.addEventListener('keydown', function (e) { if (screen !== 'drive') return; if (e.key === 'ArrowLeft' || e.key === 'a') { driveKeys.l = 1; steerFromKeys(); e.preventDefault(); } if (e.key === 'ArrowRight' || e.key === 'd') { driveKeys.r = 1; steerFromKeys(); e.preventDefault(); } if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') { G.driveBoost && G.driveBoost(true); e.preventDefault(); } if (e.key === 'ArrowDown' || e.key === 's') { G.driveBrake && G.driveBrake(true); e.preventDefault(); } });
+  document.addEventListener('keyup', function (e) { if (e.key === 'ArrowLeft' || e.key === 'a') driveKeys.l = 0; if (e.key === 'ArrowRight' || e.key === 'd') driveKeys.r = 0; if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') G.driveBoost && G.driveBoost(false); if (e.key === 'ArrowDown' || e.key === 's') G.driveBrake && G.driveBrake(false); if (screen === 'drive') steerFromKeys(); });
 
   function driveScreen(brk) {
     brk = brk === true && !!R;
     if (!G.driveStart || G.st.fuel < 3) return brk ? next() : home();
     function resume() { screen = 'round'; G.sceneCruise(220); next(); }
     screen = 'drive'; keyHandler = null; driveKeys = {}; view.className = 'drive'; renderHud();
+    var joyB = false, btnB = false;
     var spec = G.driveSpec(), run = { score: 0, gems: 0, pass: 0, crashes: 0, dist: 0, over: false, saveT: 0 };
     view.innerHTML = '<div class="dhud"><button class="ibtn" id="dq" aria-label="יציאה">' + I.back + '</button>' +
       '<div class="dg"><div class="row" style="justify-content:space-between"><span>' + I.fuel.replace('<svg', '<svg width="18" height="18"') + ' דלק</span><b id="dfN" dir="ltr"></b></div><div class="tank big"><i id="dfB"></i></div></div>' +
       '<div class="dn"><b id="dsp" dir="ltr">0</b><small>קמ"ש</small></div><div class="dn"><b id="dds" dir="ltr">0</b><small>מטר</small></div><div class="dn"><b id="dsc" dir="ltr">0</b><small>ניקוד</small></div></div>' +
       '<div class="dmsg" id="dmsg"></div>' +
-      '<div class="steer"><button id="sl" aria-label="שמאלה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><button id="sb" aria-label="בוסט"><span>בוסט</span></button><button id="sr" aria-label="ימינה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button></div>';
+      '<div class="pad" id="pad"><div class="joy" id="joy"><i id="knob"></i></div><span class="padtip">גרור כדי להגות · למעלה בוסט · למטה בלם</span></div><button class="boostb" id="sb">בוסט</button>';
     var fN = $('#dfN'), fB = $('#dfB'), sp = $('#dsp'), ds = $('#dds'), sc = $('#dsc'), msg = $('#dmsg'), msgT = 0;
     function say(t, cls) { msg.textContent = t; msg.className = 'dmsg on ' + (cls || ''); msgT = 1.2; }
-    function hold(el, k) {
-      var on = function (e) { e.preventDefault(); driveKeys[k] = 1; steerFromKeys(); }, off = function () { driveKeys[k] = 0; steerFromKeys(); };
-      el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointerleave', off); el.addEventListener('pointercancel', off);
-    }
-    hold($('#sl'), 'l'); hold($('#sr'), 'r');
-    (function (el) {
-      var on = function (e) { e.preventDefault(); G.driveBoost(true); el.classList.add('on'); }, off = function () { G.driveBoost(false); el.classList.remove('on'); };
-      el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointerleave', off); el.addEventListener('pointercancel', off);
-    })($('#sb'));
-    G.driveBoost(false);
+    // floating 360 joystick: appears under the thumb; x steers (analog), up = boost, down = brake
+    (function () {
+      var pad = $('#pad'), joy = $('#joy'), knob = $('#knob'), id = null, cx = 0, cy = 0, R0 = 56;
+      function set(dx, dy) {
+        var d = Math.hypot(dx, dy), k = d > R0 ? R0 / d : 1; dx *= k; dy *= k;
+        knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+        var x = dx / R0, y = dy / R0; x = Math.abs(x) < 0.08 ? 0 : x;
+        G.driveSteer(Math.sign(x) * Math.pow(Math.abs(x), 1.3)); joyB = y < -0.55; G.driveBoost(joyB || btnB); G.driveBrake(y > 0.55);
+      }
+      pad.addEventListener('pointerdown', function (e) { if (id !== null) return; id = e.pointerId; try { pad.setPointerCapture(id); } catch (x) { } var r = pad.getBoundingClientRect(); cx = e.clientX; cy = e.clientY; joy.style.left = (cx - r.left) + 'px'; joy.style.top = (cy - r.top) + 'px'; joy.classList.add('on'); set(0, 0); e.preventDefault(); });
+      pad.addEventListener('pointermove', function (e) { if (e.pointerId === id) set(e.clientX - cx, e.clientY - cy); });
+      var end = function (e) { if (e.pointerId !== id) return; id = null; joy.classList.remove('on'); knob.style.transform = ''; joyB = false; G.driveSteer(0); G.driveBoost(btnB); G.driveBrake(false); };
+      pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+      var sb = $('#sb'), on = function (e) { e.preventDefault(); btnB = true; G.driveBoost(true); sb.classList.add('on'); }, off = function () { btnB = false; G.driveBoost(joyB); sb.classList.remove('on'); };
+      sb.addEventListener('pointerdown', on); sb.addEventListener('pointerup', off); sb.addEventListener('pointerleave', off); sb.addEventListener('pointercancel', off);
+    })();
+    G.driveBoost(false); G.driveBrake(false);
     function finish(quit) {
       if (run.over) return; run.over = true;
       var total = Math.round(run.dist / 10) + run.score, d = G.st.drive, rec = total > d.bestScore;
       d.runs++; d.best = Math.max(d.best, Math.round(run.dist)); d.bestScore = Math.max(d.bestScore, total); G.save();
-      G.driveBoost(false);
+      G.driveBoost(false); G.driveBrake && G.driveBrake(false);
       if (quit) { if (brk) return resume(); G.sceneCruise(140); return home(); }
       if (rec) G.sfx.level();
       overlay('<h2>' + (G.st.fuel <= 0 ? 'נגמר הדלק!' : 'סוף הנסיעה') + '</h2>' + (rec ? '<div class="chip" style="align-self:center">שיא חדש!</div>' : '') +
@@ -588,17 +596,18 @@
         if (screen !== 'drive') return;
         run.dist = d.dist;
         if (!run.ending) {
-          G.st.fuel = Math.max(0, G.st.fuel - spec.burn * (d.boost ? 2.5 : 1) * d.dt);
+          G.st.fuel = Math.max(0, G.st.fuel - spec.burn * (d.boost ? 2 : 1) * d.dt);
           if (G.st.fuel <= 0) { run.ending = true; G.driveEnd(); say('נגמר הדלק', 'bad'); msgT = 9; }
         } else if (d.stopped) finish(false);
         run.saveT += d.dt; if (run.saveT > 3) { run.saveT = 0; G.save(); }
         var pct = G.st.fuel / G.tankMax() * 100;
-        fN.textContent = Math.ceil(G.st.fuel); bumpFuel(); fB.style.width = pct + '%'; fB.className = pct < 20 ? 'low' : '';
+        fN.textContent = G.fmtFuel(G.st.fuel); bumpFuel(); fB.style.width = pct + '%'; fB.className = pct < 20 ? 'low' : '';
         sp.textContent = Math.round(d.speed * 3.6); ds.textContent = Math.round(d.dist); sc.textContent = Math.round(d.dist / 10) + run.score;
         if (msgT > 0) { msgT -= d.dt; if (msgT <= 0) msg.className = 'dmsg'; }
         return;
       }
-      if (ev === 'crash') { run.crashes++; G.st.fuel = Math.max(0, G.st.fuel - spec.crash); G.sfx.bad(); say('בום! -' + Math.round(spec.crash) + ' דלק', 'bad'); }
+      if (ev === 'crash') { run.crashes++; G.st.fuel = Math.max(0, G.st.fuel - spec.crash); G.sfx.bad(); say('בום!', 'bad'); }
+      else if (ev === 'scrape') { G.st.fuel = Math.max(0, G.st.fuel - 1.5); G.sfx.tap(); say('שפשוף!', 'bad'); }
       else if (ev === 'cone') { G.st.fuel = Math.max(0, G.st.fuel - G.FUEL.cone); G.sfx.tap(); }
       else if (ev === 'gem') { run.gems++; run.score += 10; G.sfx.coin(run.gems % 5); }
       else if (ev === 'pass') { run.pass++; run.score += 5; say('עקיפה! +5'); }
@@ -689,7 +698,7 @@
           else if (key === 'enter') { if (typed) { keyHandler = null; answers.push({ w: w, a: typed }); k++; step(); } return; }
           else if (typed.length < 20) typed += key;
           $('#typed').innerHTML = esc(typed) + '<span class="caret"></span>';
-        });
+        }, true);
       }
       view.innerHTML = '<div class="sheet"><div class="panel stack">' + body + '</div></div>';
       if ($('#typed')) $('#typed').innerHTML = '<span class="caret"></span>';
@@ -860,7 +869,7 @@
 
   function pSettings(el) {
     var s = G.st.settings, armed = false;
-    el.innerHTML = '<label class="stack small">כמה דלק נותנת תשובה נכונה<select id="fm">' + [[0.5, 'מעט (חצי)'], [1, 'רגיל'], [1.5, 'הרבה (פי 1.5)'], [2, 'המון (פי 2)']].map(function (o) { return '<option value="' + o[0] + '"' + (s.fuelMul == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+    el.innerHTML = '<label class="stack small">כמה דקות משחק מקבלים על 10 תשובות נכונות<select id="pmn">' + [1, 2, 3, 4, 5, 8, 10].map(function (o) { return '<option value="' + o + '"' + ((s.playMin || 3) == o ? ' selected' : '') + '>' + o + ' דקות</option>'; }).join('') + '</select></label>' +
       '<label class="stack small">איך המורה מכתיבה?<select id="pm"><option value="en"' + (s.prompt === 'en' ? ' selected' : '') + '>אומרת את המילה באנגלית</option><option value="he"' + (s.prompt === 'he' ? ' selected' : '') + '>אומרת את המילה בעברית</option></select></label>' +
       '<label class="stack small">מהירות הקראה<select id="rt">' + [[0.75, 'איטית'], [0.9, 'רגילה'], [1.05, 'מהירה']].map(function (o) { return '<option value="' + o[0] + '"' + (s.rate == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="stack small">קול<select id="vc"><option value="auto"' + (s.voice !== 'claude' ? ' selected' : '') + '>הקול של המכשיר</option><option value="claude"' + (s.voice === 'claude' ? ' selected' : '') + '>קול Claude (כשזמין)</option></select></label>' +
@@ -873,7 +882,7 @@
     $('#svs').onclick = function () {
       s.prompt = $('#pm').value; s.rate = +$('#rt').value; s.voice = $('#vc').value; s.ai = $('#ai').checked;
       var p = $('#pin').value.replace(/\D/g, ''); G.st.pin = p.length >= 4 ? p : G.st.pin;
-      s.fuelMul = +$('#fm').value || 1; G.save(); flash('נשמר');
+      s.playMin = +$('#pmn').value || 3; G.save(); flash('נשמר');
     };
     $('#cp').onclick = function () { try { navigator.clipboard.writeText(JSON.stringify(G.st)).then(function () { $('#msg').textContent = 'הגיבוי הועתק.'; }, function () { $('#msg').textContent = 'ההעתקה נחסמה בדפדפן.'; }); } catch (e) { $('#msg').textContent = 'ההעתקה נחסמה בדפדפן.'; } };
     $('#rs').onclick = function () {

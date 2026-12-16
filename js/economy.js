@@ -127,7 +127,10 @@
   };
 
   /* ---- Fuel + car upgrades (free-drive mode). Fuel comes ONLY from correct answers. ---- */
-  G.FUEL = { choose: 2, tiles: 3, missing: 4, type: 8, mastered: 10, burn: 1.0, crash: 6, cone: 1.5 };
+  // Fuel is measured in seconds of driving. The parent sets minutes of play per 10 correct answers (default 3).
+  G.FUEL = { w: { choose: 0.6, tiles: 0.8, missing: 1, type: 1.3 }, mastered: 20, burn: 1.0, crash: 5, cone: 1.5 };
+  G.fuelPerAnswer = function (mode) { return ((G.st.settings.playMin || 3) * 60 / 10) * (G.FUEL.w[mode] || 0); };
+  G.fmtFuel = function (s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   G.UPGRADES = [
     { id: 'engine', he: 'מנוע', desc: 'מהירות מרבית גבוהה יותר', prices: [120, 300, 650, 1200] },
     { id: 'tank', he: 'מיכל דלק', desc: 'מיכל גדול יותר = נסיעה ארוכה יותר', prices: [100, 250, 550, 1000] },
@@ -136,7 +139,7 @@
     { id: 'eco', he: 'חיסכון בדלק', desc: 'המנוע שורף פחות דלק', prices: [110, 280, 600, 1100] }
   ];
   G.upLvl = function (id) { return (G.st.up && G.st.up[id]) || 0; };
-  G.tankMax = function () { return 60 + 20 * G.upLvl('tank'); };
+  G.tankMax = function () { return 300 + 75 * G.upLvl('tank'); };
   G.addFuel = function (n) { var b = G.st.fuel; G.st.fuel = Math.max(0, Math.min(G.tankMax(), G.st.fuel + n)); return G.st.fuel - b; };
   G.buyUpgrade = function (id) {
     var u = G.UPGRADES.filter(function (x) { return x.id === id; })[0], l = G.upLvl(id);

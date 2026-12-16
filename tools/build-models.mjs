@@ -22,7 +22,7 @@ async function build(out, { drop, ratio, error, tex, joinAll }) {
   console.log(out, 'meshes', doc.getRoot().listMeshes().length, 'tris', Math.round(tris));
 }
 const junk = ['License Plate', 'InteriorSteeringEmblem', 'Engine', 'Axles', 'InteriorPedal', 'BodyHoodInterior', 'BodyHoodUnder'];
-await build('models/car.glb', { drop: junk, ratio: 0.6, error: 0.0003, tex: 1024, joinAll: false });
+await build('models/car.glb', { drop: junk, ratio: 0.38, error: 0.0006, tex: 1024, joinAll: false });
 await build('models/car-lod.glb', { drop: junk.concat(['Interior', 'BodyWindshieldWipers', 'BodyDoorRHandle', 'BodyDoorLHandle']), ratio: 0.1, error: 0.004, tex: 256, joinAll: true });
 
 // The artifact host does not serve .glb, so ship each model as glTF JSON with its buffer embedded (base64).
