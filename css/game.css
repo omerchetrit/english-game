@@ -170,3 +170,25 @@ th{color:var(--mute);font-weight:500}
 }
 @media(min-height:820px) and (min-width:700px){#view{padding-bottom:24px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Fuel + free drive */
+.pill.fuel{color:var(--ok)}.pill.pulse{animation:pulse .5s}
+@keyframes pulse{40%{transform:scale(1.25);box-shadow:0 0 18px var(--ok)}}
+.tank{flex:1;min-width:50px;max-width:140px;height:10px;border-radius:99px;background:rgba(0,0,0,.35);overflow:hidden;display:inline-block}
+.tank i{display:block;height:100%;background:linear-gradient(90deg,#7dff3a,#22e5ff);border-radius:inherit}
+.tank.big{display:block;max-width:none;height:14px}.tank i.low{background:linear-gradient(90deg,#ff5470,#ffb02e)}
+#view.drive{justify-content:space-between;padding:0;position:relative}
+.dhud{display:flex;gap:8px;align-items:stretch;padding:0 12px;direction:rtl}
+.dhud>div{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:6px 12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.dg{flex:1;display:flex;flex-direction:column;gap:4px;justify-content:center;font-size:14px}
+.dg svg{vertical-align:-3px;color:var(--ok)}
+.dn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:58px;line-height:1.1}
+.dn b{font-family:"Bungee",sans-serif;font-size:20px}.dn small{font-size:12px;color:var(--mute)}
+.dmsg{position:absolute;top:28%;inset-inline:0;text-align:center;font-size:34px;font-weight:900;opacity:0;transition:opacity .25s;text-shadow:0 0 18px var(--cyan),0 2px 8px #000;pointer-events:none}
+.dmsg.on{opacity:1}.dmsg.bad{text-shadow:0 0 18px var(--bad),0 2px 8px #000}
+.steer{display:flex;direction:ltr;flex:1;align-items:flex-end;touch-action:none}
+.steer button{flex:1;height:100%;display:flex;align-items:flex-end;padding:0 22px 26px;touch-action:none}
+.steer button:last-child{justify-content:flex-end}
+.steer svg{width:72px;height:72px;padding:16px;border-radius:50%;background:rgba(16,10,44,.55);border:2px solid var(--line)}
+.steer button:active svg{background:rgba(34,229,255,.4);border-color:var(--cyan)}
+@media(max-width:600px){.dn{min-width:46px}.dn b{font-size:16px}.dhud{gap:5px;padding:0 8px}.dhud>div{padding:6px 8px}}

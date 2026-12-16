@@ -24,6 +24,8 @@
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     chest: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10a5 5 0 015-5h8a5 5 0 015 5v9H3zM3 12h18"/><rect x="10" y="10" width="4" height="5" rx="1" fill="currentColor"/></svg>',
+    fuel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 21V5a2 2 0 012-2h6a2 2 0 012 2v16M3 21h12M6.5 7h5v4h-5zM14 11h2a2 2 0 012 2v4a1.5 1.5 0 003 0V9l-3-3"/></svg>',
+    wheel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 14.5V21M9.8 11L3.5 9.5M14.2 11l6.3-1.5"/></svg>',
     star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 7 7 .6-5.3 4.7L18.3 22 12 18l-6.3 4 1.6-7.7L2 9.6 9 9z"/></svg>'
   };
   G.I = I;
@@ -38,6 +40,7 @@
     hud.innerHTML =
       '<div class="brand"><div class="lvl" style="--p:' + lp.pct.toFixed(0) + '"><b>' + lp.l + '</b></div>' +
       '<div class="rank"><b>' + esc(G.RANKS[lp.l - 1] || G.RANKS[G.RANKS.length - 1]) + '</b><small dir="ltr">' + lp.cur + ' / ' + lp.need + ' XP</small></div></div>' +
+      '<div class="pill fuel" id="fuelPill" aria-label="דלק">' + I.fuel + '<span id="fuelN">' + Math.round(G.st.fuel) + '</span></div>' +
       '<div class="pill coin" id="coinPill" aria-label="מטבעות">' + I.coin + '<span id="coinN">' + G.st.coins + '</span></div>' +
       '<button class="ibtn" id="sndBtn" aria-label="צליל">' + (G.st.settings.sound ? I.sound : I.mute) + '</button>' +
       '<button class="ibtn' + (pendingParent() ? ' dot' : '') + '" id="parBtn" aria-label="אזור הורים">' + I.lock + '</button>';
@@ -46,6 +49,7 @@
   }
   function pendingParent() { return G.st.requests.some(function (q) { return q.status === 'wait'; }) || !!G.st.pendingPaper; }
   function bumpCoins() { var n = $('#coinN'); if (n) n.textContent = G.st.coins; }
+  function bumpFuel(pulse) { var n = $('#fuelN'); if (n) n.textContent = Math.round(G.st.fuel); var p = $('#fuelPill'); if (p && pulse) { p.classList.remove('pulse'); void p.offsetWidth; p.classList.add('pulse'); } }
 
   function flyCoins(fromEl, n) {
     var pill = $('#coinPill'); if (!pill || !fromEl) return;
@@ -91,6 +95,7 @@
       '<div class="sheet stack"><div class="panel stack">' +
       (goal ? '<div class="row" style="justify-content:space-between"><span>היעד הבא: <b>' + esc(goal.he) + '</b></span><span class="coin" dir="ltr">' + Math.min(G.st.coins, goal.price) + ' / ' + goal.price + '</span></div><div class="bar gold"><i style="width:' + Math.min(100, G.st.coins / Math.max(1, goal.price) * 100) + '%"></i></div>' : '<div>קנית את כל מה שזמין כרגע! פריטים חדשים מגיעים כל שבוע.</div>') +
       '<button class="btn go big" id="goBtn">' + I.play + 'סע! סבב אימון</button>' +
+      (G.driveStart ? '<button class="btn cy big" id="drvBtn"' + (G.st.fuel < 3 ? ' disabled' : '') + '>' + I.wheel + 'נהיגה חופשית<span class="tank"><i style="width:' + (G.st.fuel / G.tankMax() * 100) + '%"></i></span><span dir="ltr" class="small">' + Math.round(G.st.fuel) + '/' + G.tankMax() + '</span></button>' + (G.st.fuel < 3 ? '<div class="note">המיכל ריק. כל תשובה נכונה בסבב אימון ממלאת דלק.</div>' : '') : '') +
       (capped ? '<div class="note">סיימת ' + G.FULL_ROUNDS + ' סבבים מלאים היום — עוד סבבים שווים רבע מטבעות. מחר הכל חוזר למלא. מוח שישן — זוכר יותר.</div>' : '<div class="note">סבב = 12 משימות, כ-6 דקות. היום: ' + d.rounds + ' / ' + G.FULL_ROUNDS + ' סבבים מלאים.</div>') +
       '<div class="grid4">' +
       '<button class="tile" id="shopBtn">' + I.car + 'מוסך</button>' +
@@ -103,6 +108,7 @@
       '<button class="btn' + (mReady ? ' gold' : '') + '" id="misBtn">' + I.star + 'משימות היום <span dir="ltr">' + mDone + '/' + ms.length + '</span>' + (mReady ? ' — יש פרס לאסוף!' : '') + '</button>' +
       '</div></div>';
     $('#misBtn').onclick = missions;
+    if ($('#drvBtn')) $('#drvBtn').onclick = function () { G.unlockAudio(); driveScreen(); };
     $('#goBtn').onclick = function () { G.unlockAudio(); startRound(); };
     $('#shopBtn').onclick = function () { shop('car'); };
     $('#testBtn').onclick = testMenu;
@@ -126,8 +132,8 @@
 
   function intro() {
     overlay('<div class="logo" style="font-size:42px">SPELL<span>CITY</span></div>' +
-      '<p>כל מילה שתכתוב נכון ממלאת את הרכב בדלק ומרוויחה <b class="coin">מטבעות</b>.</p>' +
-      '<p>במטבעות קונים רכבים, צבעים, ניאון ושכונות חדשות בעיר. אין כאן קניות בכסף אמיתי — רק מה שהרווחת בעצמך.</p>' +
+      '<p>כל מילה שתכתוב נכון ממלאת <b style="color:var(--ok)">דלק</b> ומרוויחה <b class="coin">מטבעות</b>.</p><p>עם הדלק יוצאים ל<b>נהיגה חופשית</b> בעיר: פניות, מכוניות, מכשולים ויהלומים.</p>' +
+      '<p>במטבעות קונים רכבים, שדרוגי מנוע וצמיגים, צבעים ושכונות. אין כאן קניות בכסף אמיתי — רק מה שהרווחת בעצמך.</p>' +
       '<p class="small mute">בסוף כל סבב המאמן מסביר איפה כדאי להתחזק. בהצלחה בהכתבה!</p>' +
       '<button class="btn go big" id="introGo">יאללה, נוסעים</button>', function (o, close) {
         $('#introGo', o).onclick = function () { G.st.seenIntro = true; G.save(); G.unlockAudio(); close(); };
@@ -136,7 +142,7 @@
 
   /* ---------------- Round ---------------- */
   function startRound() {
-    R = { q: G.buildRound(12), i: 0, att: [], coins: 0, combo: 0, best: 0, missed: {}, mastered: [], startLvl: G.level() };
+    R = { q: G.buildRound(12), i: 0, att: [], fuel: 0, coins: 0, combo: 0, best: 0, missed: {}, mastered: [], startLvl: G.level() };
     screen = 'round'; G.sceneCruise(220);
     next();
   }
@@ -321,6 +327,8 @@
       R.combo++; R.best = Math.max(R.best, R.combo);
       if (R.combo % 5 === 0) { c += G.earn(G.EARN.combo5 * G.roundFactor()); }
       if (rec.mastered) { c += G.earn(G.EARN.mastered); R.mastered.push(w); }
+      var fu = (G.FUEL[it.mode] || 0) * (it.hint || it.retry ? 0.5 : 1) * G.roundFactor() + (rec.mastered ? G.FUEL.mastered : 0);
+      R.fuel += G.addFuel(fu); bumpFuel(true);
       R.coins += c;
       var d = G.dayRec();
       if (it.mode === 'type' && !it.hint) d.typed = (d.typed || 0) + 1;
@@ -398,8 +406,11 @@
       '<div class="grid3" style="text-align:center"><div><div class="burst" id="tally">0</div><div class="small mute">מטבעות</div></div><div><div class="burst" dir="ltr" style="color:var(--cyan)">' + okFirst + '/' + total + '</div><div class="small mute">נכון</div></div><div><div class="burst" dir="ltr" style="color:var(--pink)">x' + R.best + '</div><div class="small mute">קומבו שיא</div></div></div>' +
       (first ? '<div class="note" style="text-align:center">כולל בונוס סבב ראשון היום: +' + G.EARN.firstRound + '</div>' : '') +
       (R.mastered.length ? '<div class="memo" style="text-align:center"><b>מילים חדשות בשליטה:</b> ' + R.mastered.map(function (w) { return '<span class="chip en">' + esc(w) + '</span>'; }).join(' ') + ' (+' + G.EARN.mastered + ' לכל אחת)</div>' : '') +
+      '<div class="memo row" style="justify-content:center"><b style="color:var(--ok)">+' + Math.round(R.fuel) + ' דלק</b><span class="tank"><i style="width:' + (G.st.fuel / G.tankMax() * 100) + '%"></i></span><span dir="ltr" class="small">' + Math.round(G.st.fuel) + '/' + G.tankMax() + '</span>' + (G.st.fuel >= G.tankMax() ? '<span class="small">המיכל מלא!</span>' : '') + '</div>' +
       '<div id="rep"></div>' +
+      (G.driveStart && G.st.fuel >= 3 ? '<button class="btn cy big" id="drvB">' + I.wheel + 'יאללה לנהיגה!</button>' : '') +
       '<div class="grid2"><button class="btn" id="homeB">לעיר</button><button class="btn go" id="again">' + I.play + 'עוד סבב</button></div></div></div>';
+    if ($('#drvB')) $('#drvB').onclick = driveScreen;
     var k = 0, tg = R.coins, el = $('#tally'), iv = setInterval(function () { k = Math.min(tg, k + Math.max(1, Math.ceil(tg / 25))); el.textContent = k; if (k % 3 === 0) G.sfx.coin(k % 5); if (k >= tg) clearInterval(iv); }, 40);
     showReport($('#rep'), rep, true);
     $('#homeB').onclick = home;
@@ -465,8 +476,8 @@
   function shop(tab) {
     view.className = '';
     screen = 'shop'; G.sceneCruise(90); renderHud();
-    var tabs = ['car', 'paint', 'glow', 'city', 'real'];
-    var names = { car: 'רכבים', paint: 'צבע', glow: 'ניאון', city: 'שכונות', real: 'פרסים אמיתיים' };
+    var tabs = ['car', 'up', 'paint', 'glow', 'city', 'real'];
+    var names = { car: 'רכבים', up: 'שדרוגים', paint: 'צבע', glow: 'ניאון', city: 'שכונות', real: 'פרסים אמיתיים' };
     var body = '';
     if (tab === 'real') {
       body = '<p class="small mute">פרסים שההורים הגדירו. כשמבקשים — המטבעות נשמרים בצד עד שההורה מאשר (ואם לא — הם חוזרים).</p><div class="stack">' +
@@ -474,6 +485,12 @@
           return '<div class="row panel" style="padding:10px"><span style="flex:1"><b>' + esc(r.name) + '</b></span><span class="coin">' + r.cost + '</span><button class="btn ' + (G.st.coins >= r.cost ? 'gold' : '') + '" data-r="' + esc(r.id) + '" ' + (G.st.coins >= r.cost ? '' : 'disabled') + '>' + I.gift + 'בקש</button></div>';
         }).join('') : '<p>ההורים עוד לא הגדירו פרסים.</p>') +
         G.st.requests.slice(-5).reverse().map(function (q) { return '<div class="small">' + esc(q.name) + ' — ' + (q.status === 'wait' ? 'ממתין לאישור הורה' : q.status === 'ok' ? '<span class="ok-t">אושר!</span>' : '<span class="bad-t">לא אושר, המטבעות הוחזרו</span>') + '</div>'; }).join('') + '</div>';
+    } else if (tab === 'up') {
+      body = '<p class="small mute">שדרוגים משפיעים על הנהיגה החופשית וחלים על כל הרכבים.</p><div class="stack">' + G.UPGRADES.map(function (u) {
+        var l = G.upLvl(u.id), mx = u.prices.length, pr = u.prices[l];
+        return '<div class="panel row" style="padding:10px"><div style="flex:1"><b>' + esc(u.he) + '</b><div class="small mute">' + esc(u.desc) + '</div><div class="ladder" style="justify-content:flex-start">' + u.prices.map(function (_, k) { return '<i class="' + (k < l ? 'on' : '') + '"></i>'; }).join('') + '</div></div>' +
+          (l >= mx ? '<span class="chip">מקסימום</span>' : '<button class="btn ' + (G.st.coins >= pr ? 'gold' : '') + '" data-up="' + u.id + '"' + (G.st.coins >= pr ? '' : ' disabled') + '>' + I.coin + pr + '</button>') + '</div>';
+      }).join('') + '</div>';
     } else {
       var items = G.CATALOG.filter(function (it) { return it.cat === tab; });
       body = '<div class="items">' + items.map(function (it) {
@@ -501,6 +518,7 @@
         });
       };
     });
+    $$('[data-up]').forEach(function (b) { b.onclick = function () { if (G.buyUpgrade(b.dataset.up)) { G.sfx.buy(); flash('שודרג!'); G.sceneBoost(0.8); shop('up'); } }; });
     $$('[data-eq]').forEach(function (b) { b.onclick = function () { var it = G.item(b.dataset.eq); G.st.equip[it.cat] = it.id; G.save(); if (it.cat === 'city') G.sceneSetCity(it.id); G.sfx.tap(); shop(tab); }; });
     $$('[data-r]').forEach(function (b) { b.onclick = function () { if (G.requestReward(b.dataset.r)) { G.sfx.buy(); flash('הבקשה נשלחה להורים'); shop('real'); renderHud(); } }; });
     requestAnimationFrame(function () {
@@ -511,6 +529,69 @@
   }
   function cityBg(id) {
     return { city_downtown: 'linear-gradient(#1d0a45,#ff4f7b)', city_harbor: 'linear-gradient(#06264a,#2ec7c9)', city_desert: 'linear-gradient(#4b0f5e,#ffb347)', city_sky: 'linear-gradient(#3b3f9e,#ffd1e8)', city_aurora: 'linear-gradient(#04203a,#3dffb5)' }[id];
+  }
+
+  /* ---------------- Free drive (uses fuel earned by correct answers) ---------------- */
+  var driveKeys = {};
+  function steerFromKeys() { G.driveSteer && G.driveSteer((driveKeys.r ? 1 : 0) - (driveKeys.l ? 1 : 0)); }
+  document.addEventListener('keydown', function (e) { if (screen !== 'drive') return; if (e.key === 'ArrowLeft' || e.key === 'a') { driveKeys.l = 1; steerFromKeys(); e.preventDefault(); } if (e.key === 'ArrowRight' || e.key === 'd') { driveKeys.r = 1; steerFromKeys(); e.preventDefault(); } });
+  document.addEventListener('keyup', function (e) { if (e.key === 'ArrowLeft' || e.key === 'a') driveKeys.l = 0; if (e.key === 'ArrowRight' || e.key === 'd') driveKeys.r = 0; if (screen === 'drive') steerFromKeys(); });
+
+  function driveScreen() {
+    if (!G.driveStart || G.st.fuel < 3) return home();
+    screen = 'drive'; keyHandler = null; driveKeys = {}; view.className = 'drive'; renderHud();
+    var spec = G.driveSpec(), run = { score: 0, gems: 0, pass: 0, crashes: 0, dist: 0, over: false, saveT: 0 };
+    view.innerHTML = '<div class="dhud"><button class="ibtn" id="dq" aria-label="יציאה">' + I.back + '</button>' +
+      '<div class="dg"><div class="row" style="justify-content:space-between"><span>' + I.fuel.replace('<svg', '<svg width="18" height="18"') + ' דלק</span><b id="dfN" dir="ltr"></b></div><div class="tank big"><i id="dfB"></i></div></div>' +
+      '<div class="dn"><b id="dsp" dir="ltr">0</b><small>קמ"ש</small></div><div class="dn"><b id="dds" dir="ltr">0</b><small>מטר</small></div><div class="dn"><b id="dsc" dir="ltr">0</b><small>ניקוד</small></div></div>' +
+      '<div class="dmsg" id="dmsg"></div>' +
+      '<div class="steer"><button id="sl" aria-label="שמאלה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><button id="sr" aria-label="ימינה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button></div>';
+    var fN = $('#dfN'), fB = $('#dfB'), sp = $('#dsp'), ds = $('#dds'), sc = $('#dsc'), msg = $('#dmsg'), msgT = 0;
+    function say(t, cls) { msg.textContent = t; msg.className = 'dmsg on ' + (cls || ''); msgT = 1.2; }
+    function hold(el, k) {
+      var on = function (e) { e.preventDefault(); driveKeys[k] = 1; steerFromKeys(); }, off = function () { driveKeys[k] = 0; steerFromKeys(); };
+      el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointerleave', off); el.addEventListener('pointercancel', off);
+    }
+    hold($('#sl'), 'l'); hold($('#sr'), 'r');
+    function finish(quit) {
+      if (run.over) return; run.over = true;
+      var total = Math.round(run.dist / 10) + run.score, d = G.st.drive, rec = total > d.bestScore;
+      d.runs++; d.best = Math.max(d.best, Math.round(run.dist)); d.bestScore = Math.max(d.bestScore, total); G.save();
+      if (quit) { G.sceneCruise(140); return home(); }
+      if (rec) G.sfx.level();
+      overlay('<h2>' + (G.st.fuel <= 0 ? 'נגמר הדלק!' : 'סוף הנסיעה') + '</h2>' + (rec ? '<div class="chip" style="align-self:center">שיא חדש!</div>' : '') +
+        '<div class="grid3"><div><div class="burst" dir="ltr" style="font-size:34px">' + total + '</div><div class="small mute">ניקוד</div></div><div><div class="burst" dir="ltr" style="font-size:34px;color:var(--cyan)">' + Math.round(run.dist) + '</div><div class="small mute">מטרים</div></div><div><div class="burst" dir="ltr" style="font-size:34px;color:var(--pink)">' + run.pass + '</div><div class="small mute">עקיפות</div></div></div>' +
+        '<p class="small mute">השיא שלך: <span dir="ltr">' + d.bestScore + '</span> · יהלומים: ' + run.gems + ' · התנגשויות: ' + run.crashes + '</p>' +
+        '<p>רוצה לנסוע עוד? כל תשובה נכונה ממלאת דלק.</p>' +
+        '<button class="btn go big" id="dl">' + I.play + 'סבב אימון = דלק</button><button class="btn" id="dh">לעיר</button>', function (o, close) {
+          $('#dl', o).onclick = function () { close(); G.sceneCruise(220); startRound(); };
+          $('#dh', o).onclick = function () { close(); G.sceneCruise(140); home(); };
+        });
+    }
+    $('#dq').onclick = function () { finish(true); };
+    G.driveStart(spec, function (ev, d) {
+      if (run.over && ev !== 'tick') return;
+      if (ev === 'tick') {
+        if (screen !== 'drive') return;
+        run.dist = d.dist;
+        if (!run.ending) {
+          G.st.fuel = Math.max(0, G.st.fuel - spec.burn * (d.nitro ? 1.4 : 1) * d.dt);
+          if (G.st.fuel <= 0) { run.ending = true; G.driveEnd(); say('נגמר הדלק', 'bad'); msgT = 9; }
+        } else if (d.stopped) finish(false);
+        run.saveT += d.dt; if (run.saveT > 3) { run.saveT = 0; G.save(); }
+        var pct = G.st.fuel / G.tankMax() * 100;
+        fN.textContent = Math.ceil(G.st.fuel); bumpFuel(); fB.style.width = pct + '%'; fB.className = pct < 20 ? 'low' : '';
+        sp.textContent = Math.round(d.speed * 3.6); ds.textContent = Math.round(d.dist); sc.textContent = Math.round(d.dist / 10) + run.score;
+        if (msgT > 0) { msgT -= d.dt; if (msgT <= 0) msg.className = 'dmsg'; }
+        return;
+      }
+      if (ev === 'crash') { run.crashes++; G.st.fuel = Math.max(0, G.st.fuel - spec.crash); G.sfx.bad(); say('בום! -' + Math.round(spec.crash) + ' דלק', 'bad'); }
+      else if (ev === 'cone') { G.st.fuel = Math.max(0, G.st.fuel - G.FUEL.cone); G.sfx.tap(); }
+      else if (ev === 'gem') { run.gems++; run.score += 10; G.sfx.coin(run.gems % 5); }
+      else if (ev === 'pass') { run.pass++; run.score += 5; say('עקיפה! +5'); }
+      else if (ev === 'nitro') { G.sfx.boost(); say('ניטרו!'); }
+    });
+    bumpFuel();
   }
 
   /* ---------------- Collection ---------------- */
@@ -764,7 +845,7 @@
   function pSettings(el) {
     var s = G.st.settings, armed = false;
     el.innerHTML = '<label class="stack small">איך המורה מכתיבה?<select id="pm"><option value="en"' + (s.prompt === 'en' ? ' selected' : '') + '>אומרת את המילה באנגלית</option><option value="he"' + (s.prompt === 'he' ? ' selected' : '') + '>אומרת את המילה בעברית</option></select></label>' +
-      '<label class="stack small">מהירות הקראה<select id="rt">' + [[0.7, 'איטית'], [0.85, 'רגילה'], [1, 'מהירה']].map(function (o) { return '<option value="' + o[0] + '"' + (s.rate == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="stack small">מהירות הקראה<select id="rt">' + [[0.75, 'איטית'], [0.9, 'רגילה'], [1.05, 'מהירה']].map(function (o) { return '<option value="' + o[0] + '"' + (s.rate == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="stack small">קול<select id="vc"><option value="auto"' + (s.voice !== 'claude' ? ' selected' : '') + '>הקול של המכשיר</option><option value="claude"' + (s.voice === 'claude' ? ' selected' : '') + '>קול Claude (כשזמין)</option></select></label>' +
       '<button class="btn" id="tv">' + I.speak + 'בדיקת קול</button>' +
       '<label class="row small"><input type="checkbox" id="ai" style="width:auto"' + (s.ai ? ' checked' : '') + '> ניתוח AI בסוף סבב (נשלחות רק המילים והטעויות, בלי שם ובלי פרטים אישיים)</label>' +

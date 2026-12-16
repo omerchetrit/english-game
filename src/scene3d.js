@@ -34,6 +34,15 @@ function cr(pts, t, k) { // Catmull-Rom on component k; pts sorted by [0]
 }
 const sp = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
 
+/* ---------- curved world: bends everything sideways with distance, so the road has real turns ---------- */
+const uCurve = { value: 0 };
+function bend(m) {
+  if (!m || m.userData.bent) return m; m.userData.bent = true;
+  m.onBeforeCompile = (sh) => { sh.uniforms.uCurve = uCurve; sh.vertexShader = 'uniform float uCurve;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.x += uCurve * mvPosition.z * mvPosition.z;\n gl_Position = projectionMatrix * mvPosition;'); };
+  return m;
+}
+function bendAll(o) { o.traverse((c) => { if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach(bend); }); return o; }
+
 /* ---------- cars ---------- */
 // body stations: [t (0 rear .. 1 front), half width, bottom y, deck y]; cab: [t, roof y]
 const CARS = {
@@ -66,7 +75,7 @@ function paintMaterial(paint) {
   else if (c === 'chrome') { m.color.set('#f2f6ff'); m.metalness = 1; m.roughness = 0.04; m.envMapIntensity = 2.2; }
   else if (c === 'gold') { m.color.set('#ffc040'); m.metalness = 1; m.roughness = 0.14; m.envMapIntensity = 2; }
   else m.color.set(c);
-  return m;
+  return bend(m);
 }
 
 const SHARED = {};
@@ -79,7 +88,7 @@ function shared() {
   SHARED.head = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff4d0').multiplyScalar(2.5), toneMapped: false });
   SHARED.tail = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff0008').multiplyScalar(1.6), toneMapped: false });
   SHARED.jet = new THREE.MeshBasicMaterial({ color: new THREE.Color('#60e8ff').multiplyScalar(3), toneMapped: false });
-  SHARED.glow = glowTex();
+  SHARED.glow = glowTex(); Object.keys(SHARED).forEach((k) => { if (SHARED[k].isMaterial) bend(SHARED[k]); });
   return SHARED;
 }
 
@@ -138,6 +147,9 @@ let city = CITIES.city_downtown, cityId = 'city_downtown';
 let speed = 15, target = 15, boostT = 0, shake = 0, dist = 0, fovKick = 0, panelTop = 0, viewOff = 0, mode = 'show';
 let car, carMirror, carKey = '', glowMesh, glowLight, headSpot, lampLight, shadowMesh;
 let world = {}, scroll = [], PERIOD = 300, quality = 1.5, slow = 0, frames = 0;
+const drive = { on: false, stopped: false, x: 0, steer: 0, steerS: 0, top: 28, handling: 7, nitro: 0, inv: 0, curveT: 3, curveTarget: 0, cb: null, dist: 0 };
+let actors = null, traffic = [], works = [], gems = [], nitros = [];
+const LANES = [-5, 0, 5];
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3(), tmpS = new THREE.Vector3(), camPos = new THREE.Vector3(3, 1.4, 5), camLook = new THREE.Vector3(0, 0.6, -1);
 
 function windowTex(cols, rows, seed) {
@@ -204,18 +216,24 @@ function buildWorld() {
   const key = new THREE.DirectionalLight('#ffe8d0', 1.3); key.position.set(20, 18, 30); grp.add(key);
   // road (wet: semi-transparent over mirrored world)
   const roadTex = canvasTex(256, 1024, (x, w, h) => {
-    x.fillStyle = '#0b0b10'; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 9000; i++) { const v = 10 + Math.floor(Math.random() * 26); x.fillStyle = `rgb(${v},${v},${v + 4})`; x.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); }
+    x.fillStyle = '#1b1b22'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { const v = 22 + Math.floor(Math.random() * 30); x.fillStyle = `rgb(${v},${v},${v + 4})`; x.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); }
     x.fillStyle = '#d8c98a'; for (let y = 0; y < h; y += 256) { x.fillRect(w * 0.333 - 2, y, 4, 128); x.fillRect(w * 0.667 - 2, y, 4, 128); }
     x.fillStyle = '#b8b8c0'; x.fillRect(6, 0, 3, h); x.fillRect(w - 9, 0, 3, h);
   }, { repeat: true }); roadTex.repeat.set(1, PERIOD / 24);
+  const lineTex = canvasTex(256, 1024, (x, w, h) => {
+    x.fillStyle = '#24242e'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 7000; i++) { const v = 26 + Math.floor(Math.random() * 30); x.fillStyle = `rgb(${v},${v},${v + 6})`; x.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); }
+    x.fillStyle = '#fff0a8'; for (let y = 0; y < h; y += 256) { x.fillRect(w * 0.333 - 2, y, 4, 128); x.fillRect(w * 0.667 - 2, y, 4, 128); }
+    x.fillStyle = '#c8c8d4'; x.fillRect(6, 0, 3, h); x.fillRect(w - 9, 0, 3, h);
+  }, { repeat: true }); lineTex.repeat.set(1, PERIOD / 24); world.lineTex = lineTex;
   const puddle = canvasTex(256, 1024, (x, w, h) => { x.fillStyle = '#f4f4f4'; x.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { const px = Math.random() * w, py = Math.random() * h, rr = 18 + Math.random() * 50, g = x.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, 'rgba(120,120,120,1)'); g.addColorStop(1, 'rgba(120,120,120,0)'); x.fillStyle = g; x.beginPath(); x.ellipse(px, py, rr, rr * 1.8, 0, 0, 7); x.fill(); } }, { repeat: true });
   puddle.colorSpace = THREE.NoColorSpace; puddle.repeat.set(1, PERIOD / 48);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(15, PERIOD), new THREE.MeshStandardMaterial({ map: roadTex, alphaMap: puddle, roughnessMap: puddle, roughness: 0.75, metalness: 0, transparent: true, opacity: city.rain ? 0.9 : 0.97, envMapIntensity: 0.5, depthWrite: false }));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(15, PERIOD, 1, 80), new THREE.MeshStandardMaterial({ map: roadTex, emissive: '#ffffff', emissiveMap: lineTex, emissiveIntensity: 0.6, alphaMap: puddle, roughnessMap: puddle, roughness: 0.75, metalness: 0, transparent: true, opacity: city.rain ? 0.9 : 0.97, envMapIntensity: 0.5, depthWrite: false }));
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -PERIOD / 2 + 40); road.renderOrder = 1; grp.add(road); world.roadTex = roadTex; world.puddle = puddle;
   // sidewalks + far ground
   const swm = new THREE.MeshStandardMaterial({ color: '#15141c', roughness: 0.8 });
-  [-1, 1].forEach((s) => { const sw = new THREE.Mesh(new THREE.BoxGeometry(4, 0.2, PERIOD), swm); sw.position.set(s * 9.5, 0.1, -PERIOD / 2 + 40); grp.add(sw); const gd = new THREE.Mesh(new THREE.PlaneGeometry(400, PERIOD + 200), new THREE.MeshBasicMaterial({ color: '#05050a' })); gd.rotation.x = -Math.PI / 2; gd.position.set(s * 211.5, 0.05, -PERIOD / 2); grp.add(gd); });
+  [-1, 1].forEach((s) => { const sw = new THREE.Mesh(new THREE.BoxGeometry(4, 0.2, PERIOD, 1, 1, 80), swm); sw.position.set(s * 9.5, 0.1, -PERIOD / 2 + 40); grp.add(sw); const gd = new THREE.Mesh(new THREE.PlaneGeometry(400, PERIOD + 200, 1, 80), new THREE.MeshBasicMaterial({ color: '#05050a' })); gd.rotation.x = -Math.PI / 2; gd.position.set(s * 211.5, 0.05, -PERIOD / 2); grp.add(gd); });
   // buildings (3 size classes, instanced, + mirrored copies under the road)
   const classes = [{ w: 12, h: 14, cols: 9, rows: 8 }, { w: 13, h: 34, cols: 10, rows: 22 }, { w: 15, h: 64, cols: 12, rows: 44 }];
   const items = [];
@@ -246,7 +264,101 @@ function buildWorld() {
   if (city.rain) { const n = 1400, p = new Float32Array(n * 6); world.rainP = []; for (let i = 0; i < n; i++) world.rainP.push([(Math.random() - 0.5) * 44, Math.random() * 20, 12 - Math.random() * 60]); const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(p, 3)); world.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: '#a8baff', transparent: true, opacity: 0.32, depthWrite: false })); world.rain.frustumCulled = false; grp.add(world.rain); }
   // lamp light sweeping over the car
   lampLight = new THREE.PointLight(city.lamp, 55, 24, 1.6); grp.add(lampLight);
+  grp.traverse((c) => { if (c.material && c.material.fog !== false && !c.isSprite) bend(c.material); });
+  buildProps(grp, r);
 }
+
+// Street furniture that scrolls with the world: trees, traffic lights, crosswalks.
+function buildProps(grp, r) {
+  world.props = [];
+  const add = (o, x, z) => { grp.add(o); world.props.push({ o, x, z }); };
+  const trunkM = bend(new THREE.MeshStandardMaterial({ color: '#1a1410', roughness: 0.9 })), leafM = bend(new THREE.MeshStandardMaterial({ color: city.sun ? '#3a2a18' : '#0f2a1c', roughness: 0.8, emissive: city.neon[0], emissiveIntensity: 0.04 }));
+  const palm = !!city.sun;
+  for (let i = 0; i < 16; i++) {
+    const t = new THREE.Group(), h = palm ? 5.5 : 3.2;
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, h, 6), trunkM); tr.position.y = h / 2; t.add(tr);
+    if (palm) for (let k = 0; k < 6; k++) { const lf = new THREE.Mesh(new THREE.ConeGeometry(0.35, 2.6, 4), leafM); lf.position.set(Math.cos(k * 1.05) * 1.0, h + 0.1, Math.sin(k * 1.05) * 1.0); lf.rotation.set(Math.sin(k * 1.05) * 1.9, 0, -Math.cos(k * 1.05) * 1.9); t.add(lf); }
+    else { const cn = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), leafM); cn.position.y = h + 0.9; cn.scale.y = 1.15; t.add(cn); }
+    add(t, (i % 2 ? 1 : -1) * 10.3, 30 - i * (PERIOD / 16) - r() * 6);
+  }
+  const poleM = bend(new THREE.MeshStandardMaterial({ color: '#15151c', roughness: 0.5, metalness: 0.6 }));
+  const cwT = canvasTex(256, 64, (x) => { x.clearRect(0, 0, 256, 64); x.fillStyle = 'rgba(225,225,235,.9)'; for (let k = 0; k < 11; k++) x.fillRect(6 + k * 23, 4, 13, 56); });
+  for (let i = 0; i < 2; i++) {
+    const g = new THREE.Group();
+    const cw = new THREE.Mesh(new THREE.PlaneGeometry(14.4, 3.4).rotateX(-Math.PI / 2), bend(new THREE.MeshBasicMaterial({ map: cwT, transparent: true, opacity: 0.55, depthWrite: false }))); cw.position.y = 0.012; cw.renderOrder = 2; g.add(cw);
+    [-1, 1].forEach((sd) => {
+      const pl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 5.2, 0.16), poleM); pl.position.set(sd * 7.9, 2.6, -2.2); g.add(pl);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 0.12), poleM); arm.position.set(sd * 6.3, 5.1, -2.2); g.add(arm);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.0, 0.3), poleM); box.position.set(sd * 4.9, 4.7, -2.2); g.add(box);
+      const lit = new THREE.Mesh(new THREE.CircleGeometry(0.12, 12), bend(new THREE.MeshBasicMaterial({ color: new THREE.Color('#30ff70').multiplyScalar(3), toneMapped: false }))); lit.position.set(sd * 4.9, 4.4, -2.04); g.add(lit);
+      [0.32, 0].forEach((dy, k) => { const off = new THREE.Mesh(new THREE.CircleGeometry(0.12, 12), bend(new THREE.MeshBasicMaterial({ color: k ? '#3a3000' : '#3a0508' }))); off.position.set(sd * 4.9, 4.72 + dy, -2.04); g.add(off); });
+    });
+    add(g, 0, -60 - i * (PERIOD / 2));
+  }
+}
+
+const TRAFFIC_COLORS = ['#d8dde6', '#20242c', '#b02a30', '#2a55b8', '#e0b020', '#3a8a5a', '#8a8f98', '#ff7a2e'];
+function initActors() {
+  actors = new THREE.Group(); scene.add(actors);
+  const kinds = ['car_coupe', 'car_hatch', 'car_muscle', 'car_scooter', 'car_coupe', 'car_hatch', 'car_muscle'];
+  kinds.forEach((k, i) => {
+    const g = buildCar({ car: k, paint: TRAFFIC_COLORS[i % TRAFFIC_COLORS.length], glow: '' }), mir = g.clone(true); mir.scale.y = -1;
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, g.userData.L * 1.25).rotateX(-Math.PI / 2), bend(new THREE.MeshBasicMaterial({ map: shared().glow, color: '#000000', transparent: true, opacity: 0.8, depthWrite: false }))); sh.position.y = 0.02; sh.renderOrder = 3; g.add(sh);
+    actors.add(g); actors.add(mir);
+    traffic.push({ g, mir, x: LANES[i % 3], lane: i % 3, z: -40 - i * 36, v: 10 + Math.random() * 7, L: g.userData.L, passed: false });
+  });
+  // roadworks: a barrier with a blinking lamp and a diagonal row of cones, closing one lane
+  const stripe = canvasTex(128, 32, (x) => { x.fillStyle = '#f2f2f2'; x.fillRect(0, 0, 128, 32); x.fillStyle = '#e02a1a'; for (let k = -1; k < 6; k++) { x.beginPath(); x.moveTo(k * 28, 32); x.lineTo(k * 28 + 14, 32); x.lineTo(k * 28 + 30, 0); x.lineTo(k * 28 + 16, 0); x.fill(); } });
+  const barM = bend(new THREE.MeshStandardMaterial({ map: stripe, roughness: 0.5, emissive: '#ffffff', emissiveMap: stripe, emissiveIntensity: 0.35 })), legM = bend(new THREE.MeshStandardMaterial({ color: '#30303a', roughness: 0.6 }));
+  const coneM = bend(new THREE.MeshStandardMaterial({ color: '#ff6a10', roughness: 0.5, emissive: '#ff4a00', emissiveIntensity: 0.5 })), bandM = bend(new THREE.MeshBasicMaterial({ color: '#f4f4f4' }));
+  for (let i = 0; i < 3; i++) {
+    const g = new THREE.Group();
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.5, 0.12), barM); bar.position.y = 0.95; g.add(bar);
+    [-1.5, 1.5].forEach((lx) => { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.2, 0.5), legM); lg.position.set(lx, 0.6, 0); g.add(lg); });
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb020').multiplyScalar(4), toneMapped: false })); bend(lamp.material); lamp.position.set(0, 1.4, 0); g.add(lamp);
+    const cones = [];
+    for (let k = 0; k < 3; k++) { const c = new THREE.Group(); const b = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.75, 14), coneM); b.position.y = 0.38; c.add(b); const bd = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.12, 14), bandM); bd.position.y = 0.42; c.add(bd); const bs = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.6), coneM); bs.position.y = 0.03; c.add(bs); actors.add(c); cones.push({ o: c, hit: 0, dx: 0, dz: 0 }); }
+    actors.add(g); works.push({ g, lamp, cones, lane: 0, x: 0, z: -9999, hit: false });
+  }
+  const gemM = bend(new THREE.MeshBasicMaterial({ color: new THREE.Color('#40f0ff').multiplyScalar(2.2), toneMapped: false })), nitM = bend(new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe040').multiplyScalar(2.6), toneMapped: false }));
+  for (let i = 0; i < 9; i++) { const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), gemM); actors.add(o); gems.push({ o, x: 0, z: -9999 }); }
+  for (let i = 0; i < 2; i++) { const o = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.14, 8, 20), nitM); actors.add(o); nitros.push({ o, x: 0, z: -9999 }); }
+  setDriveProps(false);
+}
+function setDriveProps(on) {
+  works.forEach((w, i) => { w.g.visible = on; w.cones.forEach((c) => { c.o.visible = on; }); if (on) placeWork(w, -150 - i * 110); });
+  gems.forEach((g, i) => { g.o.visible = on; if (on) { g.x = LANES[(i * 7) % 3] + (Math.random() - 0.5) * 2; g.z = -60 - i * 30; } });
+  nitros.forEach((n, i) => { n.o.visible = on; if (on) { n.x = LANES[i % 3]; n.z = -260 - i * 330; } });
+}
+function placeWork(w, z) { w.z = z; w.lane = Math.floor(Math.random() * 3); w.x = LANES[w.lane]; w.hit = false; w.cones.forEach((c) => { c.hit = 0; c.dx = c.dz = 0; }); }
+
+function updateActors(dt, t, dz, px) {
+  const D = drive.on && !drive.stopped;
+  // traffic: same direction, slower; changes lane around roadworks; never two side by side (so one lane is always free)
+  traffic.forEach((c) => {
+    c.z += dz - c.v * dt;
+    if (c.z > 45 || c.z < -330) { c.z = c.z > 45 ? -200 - Math.random() * 110 : 40; c.lane = drive.on ? Math.floor(Math.random() * 3) : (Math.random() < 0.5 ? 0 : 2); c.x = LANES[c.lane]; c.v = 9 + Math.random() * 8; c.passed = false; }
+    if (!drive.on && c.lane === 1 && c.z > -60 && c.z < 30) c.lane = c.x < 0 ? 0 : 2; // keep the learning lane clear
+    if (drive.on) works.forEach((w) => { if (w.lane === c.lane && c.z - w.z > 0 && c.z - w.z < 40) c.lane = c.lane === 1 ? (Math.random() < 0.5 ? 0 : 2) : 1; });
+    traffic.forEach((o) => { if (o !== c && c.z > o.z && c.z - o.z < 20 && (o.lane !== c.lane || c.z - o.z < 9)) c.z += Math.min(6, c.v) * dt; });
+    c.x += (LANES[c.lane] - c.x) * Math.min(1, dt * 1.5);
+    c.g.position.set(c.x, 0, c.z); c.mir.position.set(c.x, 0, c.z); c.g.rotation.y = c.mir.rotation.y = (LANES[c.lane] - c.x) * -0.03;
+    if (D) {
+      if (!c.passed && c.z > 4) { c.passed = true; drive.cb && drive.cb('pass'); }
+      if (drive.inv <= 0 && Math.abs(c.x - px) < 1.8 && Math.abs(c.z) < (c.L + car.userData.L) / 2 * 0.86) { crash(); c.z -= 14; c.v = Math.max(c.v, speed + 6); }
+    }
+  });
+  if (!drive.on) return;
+  works.forEach((w) => {
+    w.z += dz; if (w.z > 30) placeWork(w, Math.min(-170, ...works.map((o) => o.z)) - 90 - Math.random() * 70);
+    w.g.position.set(w.x, 0, w.z); w.lamp.visible = Math.sin(t * 9) > 0;
+    w.cones.forEach((c, k) => { const side = w.lane === 0 ? 1 : w.lane === 2 ? -1 : (k % 2 ? 1 : -1); const cx = w.x + side * (0.6 + k * 0.6) * (w.lane === 1 ? 2.4 / (k + 1) : 1), cz = w.z + 7 + k * 6; if (c.hit) { c.hit += dt; c.dx += (cx - px > 0 ? 9 : -9) * dt; c.dz -= 14 * dt; } c.o.position.set(cx + c.dx, c.hit ? Math.max(0, Math.sin(c.hit * 5) * 1.2) : 0, cz + c.dz); c.o.rotation.z = c.hit * 6; if (D && !c.hit && Math.abs(cx - px) < 1.1 && Math.abs(cz) < 2.2) { c.hit = 0.001; drive.cb && drive.cb('cone'); speed *= 0.9; shake = 4; } });
+    if (D && !w.hit && drive.inv <= 0 && Math.abs(w.x - px) < 2.6 && Math.abs(w.z) < 2.3) { w.hit = true; crash(); }
+  });
+  gems.forEach((g) => { g.z += dz; if (g.z > 12) { g.z = -190 - Math.random() * 90; g.x = LANES[Math.floor(Math.random() * 3)] + (Math.random() - 0.5) * 2; g.o.visible = true; } g.o.position.set(g.x, 0.9 + Math.sin(t * 3 + g.x) * 0.12, g.z); g.o.rotation.y = t * 2.5; if (D && g.o.visible && Math.abs(g.x - px) < 1.5 && Math.abs(g.z) < 2.4) { g.o.visible = false; drive.cb && drive.cb('gem'); } });
+  nitros.forEach((n) => { n.z += dz; if (n.z > 12) { n.z = -420 - Math.random() * 320; n.x = LANES[Math.floor(Math.random() * 3)]; n.o.visible = true; } n.o.position.set(n.x, 1.0, n.z); n.o.rotation.y = t * 3; if (D && n.o.visible && Math.abs(n.x - px) < 1.6 && Math.abs(n.z) < 2.4) { n.o.visible = false; drive.nitro = 2.8; shake = 5; drive.cb && drive.cb('nitro'); } });
+}
+function crash() { speed *= 0.3; shake = 16; drive.inv = 1.3; drive.nitro = 0; drive.cb && drive.cb('crash'); }
 
 function assignWord(sg) {
   const w = world.words[world.wordI % world.words.length], col = city.neon[world.wordI % city.neon.length]; world.wordI++;
@@ -269,7 +381,7 @@ function ensureCar() {
   glowMesh.visible = !!gl; glowMesh.scale.set(5.2, 1, car.userData.L * 1.7); glowMesh.position.y = 0.03; glowMesh.userData.c = gl;
   if (gl && gl !== 'rainbow') { glowMesh.material.color.set(gl).multiplyScalar(0.8); glowLight.color.set(gl); }
   glowLight.intensity = gl ? 5 : 0;
-  if (!headSpot) { headSpot = new THREE.SpotLight('#fff1cc', 140, 46, 0.5, 0.7, 1.4); scene.add(headSpot); scene.add(headSpot.target); }
+  if (!headSpot) { headSpot = new THREE.SpotLight('#fff1cc', 320, 60, 0.55, 0.7, 1.3); scene.add(headSpot); scene.add(headSpot.target); }
   headSpot.position.set(0, 0.75, car.userData.frontZ); headSpot.target.position.set(0, 0, car.userData.frontZ - 16);
 }
 
@@ -287,12 +399,25 @@ function frame() {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
   // adaptive quality for slow phones
   frames++; if (frames > 60 && frames < 400) { if (dt > 0.03) slow++; if (frames === 399 && slow > 150 && quality > 1) { quality = 1; bloom.strength = 0.6; resize(); } }
-  if (boostT > 0) { boostT -= dt; if (boostT <= 0) target = mode === 'show' ? 15 : 24; }
-  speed += (target - speed) * Math.min(1, dt * 2.4); dist += speed * dt; shake *= Math.pow(0.02, dt); fovKick += ((speed > 40 ? Math.min(14, (speed - 40) / 5) : 0) - fovKick) * Math.min(1, dt * 5);
+  if (drive.on) {
+    drive.nitro = Math.max(0, drive.nitro - dt); drive.inv = Math.max(0, drive.inv - dt);
+    const tg = drive.stopped ? 0 : drive.top * (drive.nitro > 0 ? 1.45 : 1);
+    speed += Math.max(-(drive.stopped ? 9 : 16) * dt, Math.min((drive.nitro > 0 ? 22 : 5.5) * dt, tg - speed));
+    drive.curveT -= dt; if (drive.curveT <= 0) { drive.curveT = 5 + Math.random() * 5; const k = Math.random(); drive.curveTarget = k < 0.28 ? 0 : (Math.random() < 0.5 ? -1 : 1) * (k < 0.7 ? 0.0009 : 0.0016); }
+    uCurve.value += (drive.curveTarget - uCurve.value) * Math.min(1, dt * 0.55);
+    drive.steerS += (drive.steer - drive.steerS) * Math.min(1, dt * 9);
+    drive.x += (drive.steerS * drive.handling * Math.min(1, speed / 9) - uCurve.value * speed * 62) * dt;
+    drive.x = Math.max(-6.2, Math.min(6.2, drive.x)); drive.dist += speed * dt;
+  } else {
+    if (boostT > 0) { boostT -= dt; if (boostT <= 0) target = mode === 'show' ? 15 : 24; }
+    speed += (target - speed) * Math.min(1, dt * 2.4);
+    uCurve.value += ((mode === 'chase' ? Math.sin(t * 0.13) * 0.0007 : 0) - uCurve.value) * Math.min(1, dt * 0.6);
+  }
+  speed +=  0; dist += speed * dt; shake *= Math.pow(0.02, dt); fovKick += ((speed > 40 ? Math.min(14, (speed - 40) / 5) : 0) - fovKick) * Math.min(1, dt * 5);
   const dz = speed * dt;
   ensureCar();
   // road scroll
-  world.roadTex.offset.y = (dist / 24) % 1; world.puddle.offset.y = (dist / 48) % 1;
+  world.roadTex.offset.y = world.lineTex.offset.y = (dist / 24) % 1; world.puddle.offset.y = (dist / 48) % 1;
   // buildings
   world.bld.forEach((b) => { b.list.forEach((it, i) => { it.z += dz; if (it.z > 60) it.z -= PERIOD; tmpV.set(it.x, 0, it.z); tmpS.set(it.sx, it.sy, it.sz); tmpM.compose(tmpV, tmpQ, tmpS); b.mesh.setMatrixAt(i * 2, tmpM); tmpS.y = -it.sy; tmpM.compose(tmpV, tmpQ, tmpS); b.mesh.setMatrixAt(i * 2 + 1, tmpM); }); b.mesh.instanceMatrix.needsUpdate = true; });
   // lamps
@@ -307,8 +432,12 @@ function frame() {
   if (world.aur) world.aur.forEach((m, k) => { m.material.opacity = 0.5 + 0.35 * Math.sin(t * 0.5 + k * 1.7); m.position.x += Math.sin(t * 0.2 + k) * 0.03; });
   // car
   const hov = car.userData.hover, bob = hov ? 0.32 + Math.sin(t * 2.6) * 0.06 : Math.sin(t * 9) * 0.004 * Math.min(1, speed / 20);
-  const sway = Math.sin(t * 0.5) * 0.35;
-  car.position.set(sway, bob, 0); car.rotation.set(-Math.min(0.03, fovKick * 0.003), -Math.cos(t * 0.5) * 0.02, hov ? Math.sin(t * 1.3) * 0.03 : 0);
+  const sway = drive.on ? drive.x : Math.sin(t * 0.5) * 0.35;
+  car.position.set(sway, bob, 0); car.rotation.set(-Math.min(0.03, fovKick * 0.003), drive.on ? -drive.steerS * 0.13 : -Math.cos(t * 0.5) * 0.02, (hov ? Math.sin(t * 1.3) * 0.03 : 0) + (drive.on ? drive.steerS * 0.05 : 0));
+  car.visible = carMirror.visible = !(drive.on && drive.inv > 0 && Math.sin(t * 40) > 0.3);
+  updateActors(dt, t, dz, sway);
+  world.props.forEach((p) => { p.z += dz; if (p.z > 45) p.z -= PERIOD; p.o.position.set(p.x, 0, p.z); });
+  if (drive.on && drive.cb) drive.cb('tick', { dt, speed, dist: drive.dist, nitro: drive.nitro > 0, stopped: drive.stopped && speed < 0.5 });
   carMirror.position.set(sway, -bob, 0); carMirror.rotation.set(-car.rotation.x, car.rotation.y, -car.rotation.z);
   const wr = dist / 0.34; car.userData.wheels.forEach((w) => { w.rotation.x = -wr; }); carMirror.userData.wheels.forEach((w) => { w.rotation.x = -wr; });
   const fl = Math.max(0, Math.min(1, (speed - 34) / 30)); [car, carMirror].forEach((c) => c.children.forEach((o) => { if (o.geometry && o.geometry.type === 'ConeGeometry') { o.visible = fl > 0.02; o.scale.set(1, fl * (1.6 + Math.random() * 0.8), 1); } }));
@@ -317,10 +446,11 @@ function frame() {
   headSpot.position.x = sway; headSpot.target.position.x = sway;
   // camera: showcase (menus) vs chase (playing)
   const portrait = W / H < 0.9, o = t * 0.12;
-  const tp = mode === 'show' ? tmpV.set(5.6 + Math.sin(o) * 1.2, 1.35 + Math.sin(o * 0.7) * 0.2, 6.2 + Math.cos(o) * 0.8) : portrait ? tmpV.set(1.3 + Math.sin(o) * 0.4, 2.7, 10) : tmpV.set(2.4 + Math.sin(o) * 0.5, 1.9, 7.2);
+  const tp = drive.on ? (portrait ? tmpV.set(sway * 0.75, 4.6, 11.5) : tmpV.set(sway * 0.75, 3.3, 8.6)) : mode === 'show' ? tmpV.set(5.6 + Math.sin(o) * 1.2, 1.35 + Math.sin(o * 0.7) * 0.2, 6.2 + Math.cos(o) * 0.8) : portrait ? tmpV.set(1.3 + Math.sin(o) * 0.4, 2.7, 10) : tmpV.set(2.4 + Math.sin(o) * 0.5, 1.9, 7.2);
   if (portrait && mode === 'show') tp.multiplyScalar(1.05);
   camPos.lerp(tp, Math.min(1, dt * 1.8));
-  camLook.lerp(tmpS.set(sway * 0.6, 0.65, mode === 'show' ? -0.6 : -5), Math.min(1, dt * 2));
+  camLook.lerp(drive.on ? tmpS.set(sway * 0.85, 0.9, -9) : tmpS.set(sway * 0.6, 0.65, mode === 'show' ? -0.6 : -5), Math.min(1, dt * (drive.on ? 5 : 2)));
+  if (drive.on) camPos.lerp(tp, Math.min(1, dt * 3));
   camera.position.copy(camPos); camera.position.x += (Math.random() - 0.5) * shake * 0.02; camera.position.y += (Math.random() - 0.5) * shake * 0.02;
   camera.lookAt(camLook); camera.fov = (portrait ? 58 : 46) + fovKick;
   // keep the car in the part of the screen the UI leaves free
@@ -341,7 +471,7 @@ function init3D(cv) {
   bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.6, 0.9); composer.addPass(bloom);
   const out = new OutputPass(); composer.addPass(out); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
   if (G.st && G.st.equip && CITIES[G.st.equip.city]) { cityId = G.st.equip.city; city = CITIES[cityId]; }
-  buildWorld(); resize();
+  buildWorld(); initActors(); resize();
   new ResizeObserver(resize).observe(canvas);
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
   requestAnimationFrame(frame);
@@ -388,6 +518,10 @@ G.sceneInit = function (cv) {
   G.sceneFocus = (top) => { panelTop = top; };
   G.sceneBoost = (p) => { target = 55 + 45 * (p || 1); boostT = 1.2; shake = 5; };
   G.sceneBump = () => { target = 5; boostT = 0.6; shake = 14; };
-  G.sceneCruise = (v) => { mode = v <= 150 ? 'show' : 'chase'; target = mode === 'show' ? 15 : 24; };
+  G.sceneCruise = (v) => { if (drive.on) { drive.on = false; drive.cb = null; setDriveProps(false); } mode = v <= 150 ? 'show' : 'chase'; target = mode === 'show' ? 15 : 24; };
+  // free-drive mini game
+  G.driveStart = (o, cb) => { Object.assign(drive, { on: true, stopped: false, x: 0, steer: 0, steerS: 0, nitro: 0, inv: 1.5, dist: 0, curveT: 3, curveTarget: 0, top: o.top, handling: o.handling, cb }); mode = 'chase'; setDriveProps(true); traffic.forEach((c, i) => { c.z = -70 - i * 40; c.lane = i % 3; c.x = LANES[c.lane]; c.passed = false; }); };
+  G.driveSteer = (v) => { drive.steer = v; };
+  G.driveEnd = () => { drive.stopped = true; };
   G.drawPreview = preview;
 };

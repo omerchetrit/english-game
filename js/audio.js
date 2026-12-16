@@ -18,20 +18,29 @@
 
   // say(text, slow) -> Promise. Uses the device's English voice; Claude voice as fallback or when chosen.
   G.say = function (text, slow) {
-    var rate = slow ? 0.55 : (G.st && G.st.settings.rate) || 0.85;
+    var base = (G.st && G.st.settings.rate) || 0.9;
     var useClaude = claudeTts && (!voice || (G.st && G.st.settings.voice === 'claude'));
-    if (useClaude) return claudeTts.speak(text, { language: 'en', rate: Math.max(0.7, rate), voice: 'glassy' }).catch(function () { });
+    // Slow mode: clearly slower rate, and the word is said twice with a pause (works even on voices that ignore the rate).
+    if (useClaude) {
+      var cr = slow ? 0.7 : Math.min(1.1, Math.max(0.85, base + 0.1));
+      return claudeTts.speak(slow ? [{ text: text + '.', rate: cr, language: 'en' }, { text: text + '.', rate: cr, language: 'en' }] : text, { language: 'en', rate: cr, voice: 'glassy' }).catch(function () { });
+    }
     if (!synth) return Promise.resolve();
-    return new Promise(function (res) {
-      try {
-        synth.cancel();
-        var u = new SpeechSynthesisUtterance(text);
-        u.lang = 'en-US'; if (voice) u.voice = voice; u.rate = rate; u.pitch = 1;
-        u.onend = u.onerror = function () { res(); };
-        synth.speak(u);
-        setTimeout(res, 4000 + text.length * 120);
-      } catch (e) { res(); }
-    });
+    function one(rate) {
+      return new Promise(function (res) {
+        try {
+          var u = new SpeechSynthesisUtterance(text);
+          u.lang = 'en-US'; if (voice) u.voice = voice; u.rate = rate; u.pitch = 1;
+          var done = false, fin = function () { if (!done) { done = true; res(); } };
+          u.onend = u.onerror = fin;
+          synth.speak(u);
+          setTimeout(fin, 5000 + text.length * 250);
+        } catch (e) { res(); }
+      });
+    }
+    try { synth.cancel(); } catch (e) { }
+    if (!slow) return one(base);
+    return one(0.4).then(function () { return new Promise(function (r) { setTimeout(r, 450); }); }).then(function () { return one(0.4); });
   };
   // Teacher-style dictation: word, sentence, word.
   G.dictate = function (w, sent, slow) {
