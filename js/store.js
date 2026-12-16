@@ -12,8 +12,8 @@
       equip: { car: 'car_scooter', paint: 'paint_white', glow: 'glow_none', city: 'city_downtown' },
       days: {}, missions: {}, chests: {}, log: [], reports: [], tests: [],
       rewards: [{ id: 'r1', name: '30 דקות מסך נוספות', cost: 600 }, { id: 'r2', name: 'ערב פיצה', cost: 2000 }],
-      requests: [], pin: '',
-      settings: { prompt: 'en', rate: 0.9, sound: true, ai: true, voice: 'auto' },
+      requests: [], pin: '123456',
+      settings: { prompt: 'en', qPerPlay: 3, fuelMul: 1, rate: 0.9, sound: true, ai: true, voice: 'auto' },
       badges: {}, seenIntro: false, mastered: {},
       fuel: 30, up: {}, drive: { best: 0, bestScore: 0, runs: 0 }
     };
@@ -27,6 +27,7 @@
     G.st.equip = Object.assign(fresh().equip, G.st.equip || {});
     G.st.up = G.st.up || {}; G.st.drive = Object.assign({ best: 0, bestScore: 0, runs: 0 }, G.st.drive || {});
     if (typeof G.st.fuel !== 'number') G.st.fuel = 30;
+    if (!G.st.pin) G.st.pin = '123456';
     G.ensureWords();
     return G.st;
   };

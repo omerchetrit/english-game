@@ -2,10 +2,10 @@
 (function (G) {
   // Earn table (coins). Hints/retries halve the item; full coins only for the first two rounds... see roundFactor.
   G.EARN = { choose: 1, tiles: 2, missing: 3, type: 6, typeHelped: 3, masteredType: 2, firstRound: 20, mastered: 25, combo5: 5, paperWord: 10, paperPerfect: 50, mockWord: 4, mockPerfect: 25, mission: 15, weekStreak: 100 };
-  G.FULL_ROUNDS = 3; // rounds per day at full earn; then 25% (a gentle stopping cue)
+  G.FULL_ROUNDS = 3; G.FULL_Q = 36; // answers per day at full earn; then 25% (a gentle stopping cue)
 
   G.dayRec = function () { var d = G.today(); return G.st.days[d] || (G.st.days[d] = { rounds: 0, earned: 0, typed: 0, fixed: 0 }); };
-  G.roundFactor = function () { return G.dayRec().rounds < G.FULL_ROUNDS ? 1 : 0.25; };
+  G.roundFactor = function () { return (G.dayRec().q || 0) < G.FULL_Q ? 1 : 0.25; };
 
   G.earn = function (n, why) {
     n = Math.max(0, Math.round(n));
