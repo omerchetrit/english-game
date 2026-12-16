@@ -231,7 +231,8 @@ let actors = null, traffic = [], works = [], gems = [], nitros = [];
 const LANES = [-5, 0, 5];
 // T-junctions: the street ends at a cross street and the player turns 90 degrees left or right (chosen by lane / steering).
 let turnRoot = null;
-const jn = { on: false, phase: '', z: 0, dir: 1, t: 0, next: 200, heading: 0, J: null, pre: null, post: null, cross: [] };
+const RC = 9, JS = 7.5 + RC; // curb radius of the rounded corners; the arc starts JS metres before the cross street's centre
+const jn = { R: 12, phi: 0, corner: null, on: false, phase: '', z: 0, dir: 1, t: 0, next: 200, heading: 0, J: null, pre: null, post: null, cross: [] };
 const wrapTo = (v, lo, hi) => { const n = hi - lo; return ((((v - lo) % n) + n) % n) + lo; };
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3(), tmpS = new THREE.Vector3(), camPos = new THREE.Vector3(3, 1.4, 5), camLook = new THREE.Vector3(0, 0.6, -1);
 
@@ -369,20 +370,30 @@ function buildWorld() {
 }
 
 function buildJunction(grp) {
-  const J = new THREE.Group(), pre = new THREE.Group(), post = new THREE.Group(); J.visible = false; J.add(pre); J.add(post); grp.add(J);
-  Object.assign(jn, { J, pre, post, cross: [] });
+  const J = new THREE.Group(), pre = new THREE.Group(), post = new THREE.Group(), corner = new THREE.Group(); J.visible = false; J.add(pre); J.add(post); J.add(corner); grp.add(J);
+  Object.assign(jn, { J, pre, post, corner, cross: [] });
   const rm = world.road.material.clone(); rm.map = world.roadTex.clone(); rm.emissiveMap = world.lineTex.clone(); rm.alphaMap = null; rm.roughnessMap = null; rm.transparent = false; rm.opacity = 1; rm.depthWrite = true; rm.roughness = 0.6;
   [rm.map, rm.emissiveMap].forEach((t) => { t.offset.set(0, 0); t.needsUpdate = true; });
   const swm = world.sw[0].material;
   const cross = new THREE.Mesh(new THREE.PlaneGeometry(15, 300, 1, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), rm); cross.position.y = 0.06; pre.add(cross);
   const wall = new THREE.Mesh(new THREE.BoxGeometry(300, 0.24, 40), swm); wall.position.set(0, 0.12, -27.5); pre.add(wall);
-  [-1, 1].forEach((sd) => { const sw = new THREE.Mesh(new THREE.BoxGeometry(142.5, 0.2, 4), swm); sw.position.set(sd * 78.75, 0.1, 9.5); pre.add(sw); });
+  [-1, 1].forEach((sd) => { const sw = new THREE.Mesh(new THREE.BoxGeometry(150 - JS, 0.2, 4), swm); sw.position.set(sd * (JS + (150 - JS) / 2), 0.1, 9.5); pre.add(sw); });
+  // rounded corners: a quarter-disc of pavement with radius RC, and asphalt filling the cut-off tip of the block
+  const asph = new THREE.MeshStandardMaterial({ color: '#1b1b22', emissive: '#24242e', emissiveIntensity: 0.6, roughness: 0.7 });
+  const curbM = new THREE.MeshStandardMaterial({ color: '#8f8f9c', emissive: '#50505c', emissiveIntensity: 0.5, roughness: 0.8 }), lineM = new THREE.MeshBasicMaterial({ color: '#c8c8d4' });
+  [-1, 1].forEach((sd) => {
+    const q = new THREE.Mesh(new THREE.CylinderGeometry(RC, RC, 0.2, 24, 1, false, sd > 0 ? Math.PI : Math.PI / 2, Math.PI / 2), swm); q.position.set(sd * JS, 0.1, JS); corner.add(q);
+    const pw = RC + 0.7, pt = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw).rotateX(-Math.PI / 2), asph); pt.position.set(sd * (JS - pw / 2), 0.064, JS - pw / 2); corner.add(pt); // also hides the straight edge lines
+    const curb = new THREE.Mesh(new THREE.RingGeometry(RC - 0.02, RC + 0.3, 28, 1, sd > 0 ? Math.PI / 2 : 0, Math.PI / 2).rotateX(-Math.PI / 2), curbM); curb.position.set(sd * JS, 0.21, JS); corner.add(curb);
+    const line = new THREE.Mesh(new THREE.RingGeometry(RC + 0.55, RC + 0.75, 28, 1, sd > 0 ? Math.PI / 2 : 0, Math.PI / 2).rotateX(-Math.PI / 2), lineM); line.position.set(sd * JS, 0.07, JS); corner.add(line);
+  });
+  const mouth = new THREE.Mesh(new THREE.PlaneGeometry(15.6, 1).rotateX(-Math.PI / 2), asph); mouth.position.set(0, 0.064, 7.3); corner.add(mouth);
   // big chevron board on the far wall + stop line
   const chev = canvasTex(1024, 192, (x) => { x.fillStyle = '#08070f'; x.fillRect(0, 0, 1024, 192); x.strokeStyle = '#ffd43d'; x.lineWidth = 8; x.strokeRect(6, 6, 1012, 180); x.lineWidth = 26; x.lineCap = 'round'; x.lineJoin = 'round'; x.shadowColor = '#ffd43d'; x.shadowBlur = 24;
     for (let k = 0; k < 3; k++) { x.globalAlpha = 1 - k * 0.25; x.beginPath(); x.moveTo(400 - k * 120, 46); x.lineTo(340 - k * 120, 96); x.lineTo(400 - k * 120, 146); x.stroke(); x.beginPath(); x.moveTo(624 + k * 120, 46); x.lineTo(684 + k * 120, 96); x.lineTo(624 + k * 120, 146); x.stroke(); } });
   const board = new THREE.Mesh(new THREE.PlaneGeometry(17, 3.2), new THREE.MeshBasicMaterial({ map: chev, toneMapped: false, color: new THREE.Color('#ffffff').multiplyScalar(1.5) })); board.position.set(0, 3.4, -11.2); pre.add(board);
   [-1, 1].forEach((sd) => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2, 0.2), swm); leg.position.set(sd * 7, 1, -11.3); pre.add(leg); });
-  const stop = new THREE.Mesh(new THREE.PlaneGeometry(14.4, 0.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#d8d8e0', transparent: true, opacity: 0.7, depthWrite: false })); stop.position.set(0, 0.07, 8.4); stop.renderOrder = 2; pre.add(stop);
+  const stop = new THREE.Mesh(new THREE.PlaneGeometry(14.4, 0.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#d8d8e0', transparent: true, opacity: 0.7, depthWrite: false })); stop.position.set(0, 0.07, JS + 1); stop.renderOrder = 2; pre.add(stop);
   const stem = new THREE.Mesh(new THREE.PlaneGeometry(15, 150, 1, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), rm); stem.position.set(82.5, 0.06, 0); post.add(stem);
   world.bld.forEach((b) => { const m = new THREE.InstancedMesh(b.mesh.geometry, b.mesh.material, b.list.length * 2); m.frustumCulled = false; b.list.forEach((it, k) => { m.setColorAt(k * 2, it.col); m.setColorAt(k * 2 + 1, it.col.clone().multiplyScalar(0.5)); }); J.add(m); jn.cross.push(m); });
 }
@@ -408,24 +419,23 @@ function spawnJunction() {
   const S = Math.random() * 300, m = Math.random() < 0.5 ? -1 : 1;
   world.bld.forEach((b) => b.list.forEach((it) => { it.px = it.x * m; it.pz = wrapTo(it.z + S, -150, 150); }));
   Object.assign(jn, { on: true, phase: 'approach', z: -215, t: 0 }); fillCross(false);
-  jn.J.visible = true; jn.pre.visible = true; jn.post.visible = false; jn.J.position.set(0, 0, jn.z);
+  jn.J.visible = true; jn.pre.visible = true; jn.post.visible = false; jn.corner.rotation.y = 0; jn.J.position.set(0, 0, jn.z);
   drive.cb && drive.cb('junction');
 }
 function finishTurn(px) {
   const dir = jn.dir, jz = jn.z;
   jn.heading += dir * Math.PI / 2; world.skyG.rotation.y = jn.heading; turnRoot.rotation.y = 0; turnRoot.position.set(0, 0, 0);
-  const nJz = dir > 0 ? px : -px;
+  const nJz = jn.R + dir * px; // the junction centre ends up this far behind the car
   world.bld.forEach((b) => b.list.forEach((it) => {
     const half = b.c.w * it.sz / 2; it.ox = it.x; it.oz = it.z - jz; it.ohid = it.z - half < jz + 12;
     const nx = dir > 0 ? it.px : -it.px, nz = dir > 0 ? it.pz : -it.pz;
     it.hid = nx * dir > 0 && Math.abs(nz) < 12 + half; it.x = nx; it.z = wrapTo(nz + nJz, -240, 60);
   }));
-  fillCross(true); jn.pre.visible = false; jn.post.visible = true; jn.post.scale.x = dir; jn.J.position.set(0, 0, nJz);
+  fillCross(true); jn.pre.visible = false; jn.post.visible = true; jn.post.scale.x = dir; jn.corner.rotation.y = dir * Math.PI / 2; jn.J.position.set(0, 0, nJz);
   world.sw.forEach((sw) => { sw.scale.z = 1; sw.position.z = -PERIOD / 2 + 40; });
-  const nx = dir > 0 ? -jz : jz; camPos.x += nx - drive.x; camLook.x += nx - drive.x; drive.x = nx;
   traffic.forEach((c, i) => { c.z = -90 - i * 38; c.lane = i % 3; c.x = LANES[c.lane]; c.passed = false; });
   works.forEach((w, i) => placeWork(w, -170 - i * 110)); gems.forEach((g, i) => { g.z = -70 - i * 28; g.o.visible = true; }); nitros.forEach((n, i) => { n.z = -300 - i * 300; n.o.visible = true; });
-  jn.phase = 'exit'; jn.next = drive.dist + 70 + Math.random() * 130; drive.curveT = 4; drive.inv = Math.max(drive.inv, 0.8);
+  jn.phase = 'exit'; jn.next = drive.dist + 70 + Math.random() * 130; drive.curveT = 4; drive.inv = Math.max(drive.inv, 0.5);
 }
 
 // Street furniture that scrolls with the world. Each prop is ONE merged, vertex-coloured mesh (cheap to draw).
@@ -543,6 +553,7 @@ function updateActors(dt, t, dz, px) {
     if (!drive.on && mode === 'show' && c.lane !== 0) { if (c.z > -45) { c.z = -140 - Math.random() * 60; c.x = LANES[0]; } c.lane = 0; } // the showcase camera sits over the right lanes
     if (drive.on) works.forEach((w) => { if (w.lane === c.lane && c.z - w.z > 0 && c.z - w.z < 40) c.lane = c.lane === 1 ? (Math.random() < 0.5 ? 0 : 2) : 1; });
     traffic.forEach((o) => { if (o !== c && c.z > o.z && c.z - o.z < 20 && (o.lane !== c.lane || c.z - o.z < 9)) c.z += Math.min(6, c.v) * dt; });
+    if (drive.on && jn.on && jn.phase === 'approach' && jn.z > -90 && c.z < 2) c.v = Math.max(c.v, speed + 7); // traffic ahead clears the junction instead of blocking the corner
     c.x += (LANES[c.lane] - c.x) * Math.min(1, dt * 1.5);
     const cv = c.z > -135 && !(jn.on && jn.phase !== 'exit' && c.z < jn.z + 16); // beyond ~135 m the road is lost in fog, so a visible car would seem to float c.g.visible = cv; c.mir.visible = cv && !world.lowQ; if (!cv && c.z > jn.z - 40) c.z = -400;
     c.g.position.set(c.x, 0, c.z); c.mir.position.set(c.x, 0, c.z); c.g.rotation.y = c.mir.rotation.y = (LANES[c.lane] - c.x) * -0.03;
@@ -627,7 +638,7 @@ function frame() {
     drive.nitro = Math.max(0, drive.nitro - dt); drive.inv = Math.max(0, drive.inv - dt);
     const fast = drive.nitro > 0 || drive.boost;
     const tg = drive.stopped ? 0 : drive.top * (drive.nitro > 0 ? 1.6 : drive.boost ? 1.45 : drive.brake ? 0.35 : 1);
-    const jAp = jn.on && jn.phase !== 'exit', cap = jAp ? 12 + Math.max(0, -jn.z - 5) * 0.34 : 1e9;
+    const jAp = jn.on && jn.phase !== 'exit', cap = jAp ? (jn.phase === 'turn' ? 16 : 13.5 + Math.max(0, -jn.z - JS) * 0.3) : 1e9;
     speed += Math.max(-(drive.stopped ? 9 : 22) * dt, Math.min((fast ? 24 : 7) * dt, Math.min(tg, cap) - speed));
     if (jAp) { drive.curveTarget = 0; drive.curveT = 2; if (jn.z > -170) uCurve.value *= Math.pow(0.05, dt); }
     // turns: straight / bend / sharp bend, alternating direction often (S-curves)
@@ -642,6 +653,7 @@ function frame() {
     drive.steerS += (drive.steer - drive.steerS) * Math.min(1, dt * 12);
     const want = drive.steerS * drive.handling * Math.min(1, speed / 8) * (1 + Math.min(0.5, speed / 80));
     drive.vx += (want - drive.vx) * Math.min(1, dt * 8);
+    if (jn.on && jn.phase === 'turn') drive.vx *= Math.pow(0.02, dt); else
     drive.x += (drive.vx - (uCurve.value / 0.0046) * 3.7 * Math.min(1.5, speed / 26)) * dt;
     if (Math.abs(drive.x) > 6.2) { drive.vx *= 0.3; if (speed > 12) speed -= 10 * dt; }
     drive.x = Math.max(-6.2, Math.min(6.2, drive.x)); drive.dist += speed * dt;
@@ -657,38 +669,42 @@ function frame() {
   if (drive.on && jn.J) {
     const px = drive.x, raw = dz;
     if (!jn.on) { if (drive.dist > jn.next && !drive.stopped) spawnJunction(); }
-    else if (jn.phase === 'approach') { if (jn.z + dz >= -5) { dz = Math.max(0, -5 - jn.z); jn.dir = Math.abs(drive.steerS) > 0.3 ? Math.sign(drive.steerS) : (px < 0 ? -1 : 1); jn.t = 0; jn.phase = 'turn'; drive.cb && drive.cb('turning', { dir: jn.dir }); } }
+    else if (jn.phase === 'approach') { if (jn.z + dz >= -JS) { dz = Math.max(0, -JS - jn.z); jn.dir = Math.abs(drive.steerS) > 0.3 ? Math.sign(drive.steerS) : (px < 0 ? -1 : 1); jn.R = RC + 7.5 - jn.dir * px; jn.phi = 0; jn.t = 0; jn.phase = 'turn'; drive.cb && drive.cb('turning', { dir: jn.dir }); } }
     else if (jn.phase === 'turn') {
-      dz = 0; jn.t = Math.min(1, jn.t + dt / 0.95); const k = jn.t * jn.t * (3 - 2 * jn.t), th = jn.dir * Math.PI / 2 * k;
-      turnRoot.rotation.y = th; turnRoot.position.set(px - px * Math.cos(th), 0, px * Math.sin(th));
-      if (jn.t >= 1) finishTurn(px);
+      // drive a real arc: the world turns about the centre of the corner circle, at the car's own speed
+      dz = 0; jn.phi = Math.min(Math.PI / 2, jn.phi + Math.max(speed, 9) * dt / jn.R); jn.t = jn.phi / (Math.PI / 2);
+      const th = jn.dir * jn.phi, cxp = px + jn.dir * jn.R;
+      turnRoot.rotation.y = th; turnRoot.position.set(cxp - cxp * Math.cos(th), 0, cxp * Math.sin(th));
+      if (jn.phi >= Math.PI / 2) finishTurn(px);
     } else if (jn.J.position.z > 240) { jn.on = false; jn.J.visible = false; world.bld.forEach((b) => b.list.forEach((it) => { if (it.z > 0) it.hid = false; })); }
     if (jn.on && jn.phase !== 'turn') { jn.J.position.z += dz; if (jn.phase === 'approach') jn.z = jn.J.position.z; }
     dist -= raw - dz; drive.dist -= raw - dz;
-    if (jn.on && jn.phase !== 'exit') world.sw.forEach((sw) => { const len = Math.max(0.01, 40 - (jn.z + 7.5)); sw.scale.z = len / PERIOD; sw.position.z = 40 - len / 2; });
+    if (jn.on && jn.phase !== 'exit') world.sw.forEach((sw) => { const len = Math.max(0.01, 40 - (jn.z + JS)); sw.scale.z = len / PERIOD; sw.position.z = 40 - len / 2; });
+    else if (jn.on) { const sw = world.sw[jn.dir > 0 ? 1 : 0], len = Math.max(0.01, Math.min(PERIOD, jn.J.position.z - JS + 260)); sw.scale.z = len / PERIOD; sw.position.z = -260 + len / 2; } // leave the mouth of the street we came from open
   }
-  const jh = jn.on && jn.phase !== 'exit', jcut = jn.z;
+  const jh = jn.on && jn.phase !== 'exit', jcut = jn.z, jx = jn.on && jn.phase === 'exit', jxz = jn.J ? jn.J.position.z : 0; // jx: keep the rounded corners of the street we left clear
   // road scroll
   world.roadTex.offset.y = world.lineTex.offset.y = (dist / 24) % 1; world.puddle.offset.y = (dist / 48) % 1;
   // buildings
   world.bld.forEach((b) => { b.list.forEach((it, i) => { it.z += dz; if (it.z > 60) { it.z -= PERIOD; it.hid = false; } tmpV.set(it.x, 0, it.z); if (it.hid || (jh && it.z - b.c.w * it.sz / 2 < jcut + 12)) tmpS.set(0, 0, 0); else tmpS.set(it.sx, it.sy, it.sz); tmpM.compose(tmpV, tmpQ, tmpS); b.mesh.setMatrixAt(i * 2, tmpM); tmpS.y = -it.sy; tmpM.compose(tmpV, tmpQ, tmpS); b.mesh.setMatrixAt(i * 2 + 1, tmpM); }); b.mesh.instanceMatrix.needsUpdate = true; });
   // lamps
   let near = null; tmpS.set(1, 1, 1);
-  world.lamps.forEach((l, i) => { l.z += dz; if (l.z > 60) l.z -= PERIOD; const lh = jh && l.z < jcut + 9 ? 0 : 1; tmpS.set(lh, lh, lh); tmpV.set(l.s * 8.2, 0, l.z); tmpM.compose(tmpV, tmpQ, tmpS); world.poles.setMatrixAt(i, tmpM); tmpV.set(l.s * 7.4, 7, l.z); tmpM.compose(tmpV, tmpQ, tmpS); world.bulbs.setMatrixAt(i * 2, tmpM); tmpV.y = -7; tmpM.compose(tmpV, tmpQ, tmpS); world.bulbs.setMatrixAt(i * 2 + 1, tmpM); tmpV.set(l.s * 5.5, 0.025, l.z); tmpM.compose(tmpV, tmpQ, tmpS); world.pools.setMatrixAt(i, tmpM); if (!near || Math.abs(l.z + 1) < Math.abs(near.z + 1)) near = l; });
+  world.lamps.forEach((l, i) => { l.z += dz; if (l.z > 60) l.z -= PERIOD; const lh = (jh && l.z < jcut + JS + 3) || (jx && Math.abs(l.z - jxz) < JS + 2) ? 0 : 1; tmpS.set(lh, lh, lh); tmpV.set(l.s * 8.2, 0, l.z); tmpM.compose(tmpV, tmpQ, tmpS); world.poles.setMatrixAt(i, tmpM); tmpV.set(l.s * 7.4, 7, l.z); tmpM.compose(tmpV, tmpQ, tmpS); world.bulbs.setMatrixAt(i * 2, tmpM); tmpV.y = -7; tmpM.compose(tmpV, tmpQ, tmpS); world.bulbs.setMatrixAt(i * 2 + 1, tmpM); tmpV.set(l.s * 5.5, 0.025, l.z); tmpM.compose(tmpV, tmpQ, tmpS); world.pools.setMatrixAt(i, tmpM); if (!near || Math.abs(l.z + 1) < Math.abs(near.z + 1)) near = l; });
   world.poles.instanceMatrix.needsUpdate = world.bulbs.instanceMatrix.needsUpdate = world.pools.instanceMatrix.needsUpdate = true;
   if (near) lampLight.position.set(near.s * 6.5, 6.6, near.z);
   // signs
-  world.signs.forEach((s) => { s.z += dz; if (s.z > 30) { s.z -= PERIOD; assignWord(s); } const sv = !(jh && s.z < jcut + 10); s.m.visible = s.mir.visible = sv; if (s.posts) { s.posts.visible = sv; s.legs.forEach((l) => { l.visible = sv; }); } s.m.position.set(s.x, s.y, s.z); s.mir.position.set(s.x, -s.y, s.z); if (s.posts) { s.posts.position.set(0, s.y + 1.4, s.z - 0.1); s.legs.forEach((l) => l.position.set(l.userData.s * 7.6, 4.7, s.z - 0.1)); } });
+  world.signs.forEach((s) => { s.z += dz; if (s.z > 30) { s.z -= PERIOD; assignWord(s); } const sv = !(jh && s.z < jcut + JS + 3); s.m.visible = s.mir.visible = sv; if (s.posts) { s.posts.visible = sv; s.legs.forEach((l) => { l.visible = sv; }); } s.m.position.set(s.x, s.y, s.z); s.mir.position.set(s.x, -s.y, s.z); if (s.posts) { s.posts.position.set(0, s.y + 1.4, s.z - 0.1); s.legs.forEach((l) => l.position.set(l.userData.s * 7.6, 4.7, s.z - 0.1)); } });
   // rain
   if (world.rain) { const p = world.rain.geometry.attributes.position.array, sl = 0.06 + speed * 0.012; world.rainP.forEach((d, i) => { d[1] -= 26 * dt; d[2] += dz * 0.6; if (d[1] < 0 || d[2] > 14) { d[1] = 18 + Math.random() * 4; d[2] = 12 - Math.random() * 60; d[0] = (Math.random() - 0.5) * 44; } p[i * 6] = d[0]; p[i * 6 + 1] = d[1]; p[i * 6 + 2] = d[2]; p[i * 6 + 3] = d[0]; p[i * 6 + 4] = d[1] + 0.7; p[i * 6 + 5] = d[2] - sl * 6; }); world.rain.geometry.attributes.position.needsUpdate = true; }
   if (world.aur) world.aur.forEach((m, k) => { m.material.opacity = 0.5 + 0.35 * Math.sin(t * 0.5 + k * 1.7); m.position.x += Math.sin(t * 0.2 + k) * 0.03; });
   // car
   const hov = car.userData.hover, bob = hov ? 0.32 + Math.sin(t * 2.6) * 0.06 : Math.sin(t * 9) * 0.004 * Math.min(1, speed / 20);
   const sway = drive.on ? drive.x : Math.sin(t * 0.5) * 0.35;
-  car.position.set(sway, bob, 0); car.rotation.set(-Math.min(0.03, fovKick * 0.003), drive.on ? -drive.vx * 0.028 - uCurve.value * 55 - (jn.on && jn.phase === 'turn' ? jn.dir * Math.sin(jn.t * Math.PI) * 0.5 : 0) : -Math.cos(t * 0.5) * 0.02, (hov ? Math.sin(t * 1.3) * 0.03 : 0) + (drive.on ? drive.vx * 0.008 : 0));
+  const tkRoll = drive.on && jn.on && jn.phase === 'turn' ? -jn.dir * Math.sin(jn.t * Math.PI) * 0.045 : 0; // body leans out of the corner
+  car.position.set(sway, bob, 0); car.rotation.set(-Math.min(0.03, fovKick * 0.003), drive.on ? -drive.vx * 0.028 - uCurve.value * 55 - (jn.on && jn.phase === 'turn' ? jn.dir * Math.sin(jn.t * Math.PI) * 0.14 : 0) : -Math.cos(t * 0.5) * 0.02, (hov ? Math.sin(t * 1.3) * 0.03 : 0) + (drive.on ? drive.vx * 0.008 + tkRoll : 0));
   car.visible = !(drive.on && drive.inv > 0.5 && Math.sin(t * 40) > 0.3);
   updateActors(dt, t, dz, sway);
-  world.props.forEach((p) => { p.z += dz; if (p.z > 45) p.z -= PERIOD; p.o.visible = !(jh && p.z < jcut + 10); p.o.position.set(p.x, 0, p.z); });
+  world.props.forEach((p) => { p.z += dz; if (p.z > 45) p.z -= PERIOD; p.o.visible = !(jh && p.z < jcut + JS + 3) && !(jx && Math.abs(p.z - jxz) < JS + 2); p.o.position.set(p.x, 0, p.z); });
   if (drive.on && drive.cb) drive.cb('tick', { dt, speed, dist: drive.dist, nitro: drive.nitro > 0, boost: drive.boost && !drive.stopped, stopped: drive.stopped && speed < 0.5 });
   carMirror.position.set(sway, -bob, 0); carMirror.rotation.set(-car.rotation.x, car.rotation.y, -car.rotation.z);
   const wr = dist / 0.34 * (car.userData.model ? -1 : 1); car.userData.wheels.forEach((w) => { w.rotation.x = -wr; }); carMirror.userData.wheels.forEach((w) => { w.rotation.x = -wr; });
@@ -698,10 +714,11 @@ function frame() {
   headSpot.position.x = sway; headSpot.target.position.x = sway;
   // camera: showcase (menus) vs chase (playing)
   const portrait = W / H < 0.9, o = t * 0.12;
-  const tp = drive.on ? (portrait ? tmpV.set(sway * 0.75, 3.9, 11) : tmpV.set(sway * 0.75, 2.5, 8.2)) : mode === 'show' ? tmpV.set(5.6 + Math.sin(o) * 1.2, 1.35 + Math.sin(o * 0.7) * 0.2, 6.2 + Math.cos(o) * 0.8) : portrait ? tmpV.set(1.3 + Math.sin(o) * 0.4, 2.7, 10) : tmpV.set(2.4 + Math.sin(o) * 0.5, 1.9, 7.2);
+  const tk = drive.on && jn.on && jn.phase === 'turn' ? jn.dir * Math.sin(jn.t * Math.PI) : 0; // camera swings wide and looks into the corner
+  const tp = drive.on ? (portrait ? tmpV.set(sway * 0.75 - tk * 3.4, 3.9, 11) : tmpV.set(sway * 0.75 - tk * 3.4, 2.5, 8.2)) : mode === 'show' ? tmpV.set(5.6 + Math.sin(o) * 1.2, 1.35 + Math.sin(o * 0.7) * 0.2, 6.2 + Math.cos(o) * 0.8) : portrait ? tmpV.set(1.3 + Math.sin(o) * 0.4, 2.7, 10) : tmpV.set(2.4 + Math.sin(o) * 0.5, 1.9, 7.2);
   if (portrait && mode === 'show') tp.multiplyScalar(1.05);
   camPos.lerp(tp, Math.min(1, dt * 1.8));
-  camLook.lerp(drive.on ? tmpS.set(sway * 0.85 + uCurve.value * 900 + drive.vx * 0.12, 0.9, -9) : tmpS.set(sway * 0.6, 0.65, mode === 'show' ? -0.6 : -5), Math.min(1, dt * (drive.on ? 5 : 2)));
+  camLook.lerp(drive.on ? tmpS.set(sway * 0.85 + uCurve.value * 900 + drive.vx * 0.12 + tk * 4.5, 0.9, -9) : tmpS.set(sway * 0.6, 0.65, mode === 'show' ? -0.6 : -5), Math.min(1, dt * (drive.on ? 5 : 2)));
   if (drive.on) camPos.lerp(tp, Math.min(1, dt * 3));
   camera.position.copy(camPos); camera.position.x += (Math.random() - 0.5) * shake * 0.02; camera.position.y += (Math.random() - 0.5) * shake * 0.02;
   camera.lookAt(camLook); if (drive.on) camera.rotateZ(-uCurve.value * 22); camera.fov = (portrait ? 58 : 46) + fovKick;
