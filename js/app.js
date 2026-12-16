@@ -87,7 +87,7 @@
       var rec = G.st.days[G.today(dt)];
       return '<b class="' + (rec && rec.rounds ? 'on' : '') + (i === todayIdx ? ' now' : '') + '">' + n + '</b>';
     }).join('');
-    var capped = (d.q || 0) >= G.FULL_Q, qpp = G.st.settings.qPerPlay;
+    var capped = (d.q || 0) >= G.FULL_Q;
     view.className = 'home';
     var mDone = ms.filter(function (x) { return x.claimed; }).length, mReady = ms.some(function (x) { return x.val >= x.m.goal && !x.claimed; });
     view.innerHTML =
@@ -96,7 +96,7 @@
       (goal ? '<div class="row" style="justify-content:space-between"><span>היעד הבא: <b>' + esc(goal.he) + '</b></span><span class="coin" dir="ltr">' + Math.min(G.st.coins, goal.price) + ' / ' + goal.price + '</span></div><div class="bar gold"><i style="width:' + Math.min(100, G.st.coins / Math.max(1, goal.price) * 100) + '%"></i></div>' : '<div>קנית את כל מה שזמין כרגע! פריטים חדשים מגיעים כל שבוע.</div>') +
       '<button class="btn go big" id="goBtn">' + I.play + 'סע! סבב אימון</button>' +
       (G.driveStart ? '<button class="btn cy big" id="drvBtn"' + (G.st.fuel < 3 ? ' disabled' : '') + '>' + I.wheel + 'נהיגה חופשית<span class="tank"><i style="width:' + (G.st.fuel / G.tankMax() * 100) + '%"></i></span><span dir="ltr" class="small">' + Math.round(G.st.fuel) + '/' + G.tankMax() + '</span></button>' + (G.st.fuel < 3 ? '<div class="note">המיכל ריק. כל תשובה נכונה בסבב אימון ממלאת דלק.</div>' : '') : '') +
-      (capped ? '<div class="note">ענית היום על ' + G.FULL_Q + ' שאלות בתגמול מלא — מעכשיו רבע מטבעות ודלק. מחר הכל חוזר למלא. מוח שישן — זוכר יותר.</div>' : '<div class="note">' + (qpp > 0 && G.driveStart ? 'כל ' + qpp + ' שאלות — זמן נהיגה! ' : '') + 'היום: <span dir="ltr">' + (d.q || 0) + ' / ' + G.FULL_Q + '</span> שאלות בתגמול מלא.</div>') +
+      (capped ? '<div class="note">ענית היום על ' + G.FULL_Q + ' שאלות בתגמול מלא — מעכשיו רבע מטבעות ודלק. מחר הכל חוזר למלא. מוח שישן — זוכר יותר.</div>' : '<div class="note">' + (G.driveStart ? 'כל תשובה נכונה ממלאת דלק לנהיגה. ' : '') + 'היום: <span dir="ltr">' + (d.q || 0) + ' / ' + G.FULL_Q + '</span> שאלות בתגמול מלא.</div>') +
       '<div class="grid4">' +
       '<button class="tile" id="shopBtn">' + I.car + 'מוסך</button>' +
       '<button class="tile" id="testBtn">' + I.test + 'מבחן<span class="note" dir="ltr">' + mastered + '/' + G.st.list.length + '</span></button>' +
@@ -147,16 +147,9 @@
     next();
   }
 
-  // After every N answered questions (parent setting) the child gets play time; the round resumes afterwards.
   function advance(counts) {
     R.i++;
     if (counts) R.since = (R.since || 0) + 1;
-    var n = G.st.settings.qPerPlay;
-    if (counts && n > 0 && R.since >= n && R.i < R.q.length && G.driveStart && G.st.fuel >= 3) {
-      R.since = 0; keyHandler = null; G.save();
-      flash('זמן משחק!'); G.sfx.level();
-      return setTimeout(function () { driveScreen(true); }, 900);
-    }
     next();
   }
   function practiceCount() { return R.q.filter(function (x) { return x.mode !== 'meet'; }).length; }
@@ -547,8 +540,8 @@
   /* ---------------- Free drive (uses fuel earned by correct answers) ---------------- */
   var driveKeys = {};
   function steerFromKeys() { G.driveSteer && G.driveSteer((driveKeys.r ? 1 : 0) - (driveKeys.l ? 1 : 0)); }
-  document.addEventListener('keydown', function (e) { if (screen !== 'drive') return; if (e.key === 'ArrowLeft' || e.key === 'a') { driveKeys.l = 1; steerFromKeys(); e.preventDefault(); } if (e.key === 'ArrowRight' || e.key === 'd') { driveKeys.r = 1; steerFromKeys(); e.preventDefault(); } });
-  document.addEventListener('keyup', function (e) { if (e.key === 'ArrowLeft' || e.key === 'a') driveKeys.l = 0; if (e.key === 'ArrowRight' || e.key === 'd') driveKeys.r = 0; if (screen === 'drive') steerFromKeys(); });
+  document.addEventListener('keydown', function (e) { if (screen !== 'drive') return; if (e.key === 'ArrowLeft' || e.key === 'a') { driveKeys.l = 1; steerFromKeys(); e.preventDefault(); } if (e.key === 'ArrowRight' || e.key === 'd') { driveKeys.r = 1; steerFromKeys(); e.preventDefault(); } if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') { G.driveBoost && G.driveBoost(true); e.preventDefault(); } });
+  document.addEventListener('keyup', function (e) { if (e.key === 'ArrowLeft' || e.key === 'a') driveKeys.l = 0; if (e.key === 'ArrowRight' || e.key === 'd') driveKeys.r = 0; if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') G.driveBoost && G.driveBoost(false); if (screen === 'drive') steerFromKeys(); });
 
   function driveScreen(brk) {
     brk = brk === true && !!R;
@@ -560,7 +553,7 @@
       '<div class="dg"><div class="row" style="justify-content:space-between"><span>' + I.fuel.replace('<svg', '<svg width="18" height="18"') + ' דלק</span><b id="dfN" dir="ltr"></b></div><div class="tank big"><i id="dfB"></i></div></div>' +
       '<div class="dn"><b id="dsp" dir="ltr">0</b><small>קמ"ש</small></div><div class="dn"><b id="dds" dir="ltr">0</b><small>מטר</small></div><div class="dn"><b id="dsc" dir="ltr">0</b><small>ניקוד</small></div></div>' +
       '<div class="dmsg" id="dmsg"></div>' +
-      '<div class="steer"><button id="sl" aria-label="שמאלה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><button id="sr" aria-label="ימינה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button></div>';
+      '<div class="steer"><button id="sl" aria-label="שמאלה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><button id="sb" aria-label="בוסט"><span>בוסט</span></button><button id="sr" aria-label="ימינה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button></div>';
     var fN = $('#dfN'), fB = $('#dfB'), sp = $('#dsp'), ds = $('#dds'), sc = $('#dsc'), msg = $('#dmsg'), msgT = 0;
     function say(t, cls) { msg.textContent = t; msg.className = 'dmsg on ' + (cls || ''); msgT = 1.2; }
     function hold(el, k) {
@@ -568,10 +561,16 @@
       el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointerleave', off); el.addEventListener('pointercancel', off);
     }
     hold($('#sl'), 'l'); hold($('#sr'), 'r');
+    (function (el) {
+      var on = function (e) { e.preventDefault(); G.driveBoost(true); el.classList.add('on'); }, off = function () { G.driveBoost(false); el.classList.remove('on'); };
+      el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointerleave', off); el.addEventListener('pointercancel', off);
+    })($('#sb'));
+    G.driveBoost(false);
     function finish(quit) {
       if (run.over) return; run.over = true;
       var total = Math.round(run.dist / 10) + run.score, d = G.st.drive, rec = total > d.bestScore;
       d.runs++; d.best = Math.max(d.best, Math.round(run.dist)); d.bestScore = Math.max(d.bestScore, total); G.save();
+      G.driveBoost(false);
       if (quit) { if (brk) return resume(); G.sceneCruise(140); return home(); }
       if (rec) G.sfx.level();
       overlay('<h2>' + (G.st.fuel <= 0 ? 'נגמר הדלק!' : 'סוף הנסיעה') + '</h2>' + (rec ? '<div class="chip" style="align-self:center">שיא חדש!</div>' : '') +
@@ -591,7 +590,7 @@
         if (screen !== 'drive') return;
         run.dist = d.dist;
         if (!run.ending) {
-          G.st.fuel = Math.max(0, G.st.fuel - spec.burn * (d.nitro ? 1.4 : 1) * d.dt);
+          G.st.fuel = Math.max(0, G.st.fuel - spec.burn * (d.boost ? 2.5 : 1) * d.dt);
           if (G.st.fuel <= 0) { run.ending = true; G.driveEnd(); say('נגמר הדלק', 'bad'); msgT = 9; }
         } else if (d.stopped) finish(false);
         run.saveT += d.dt; if (run.saveT > 3) { run.saveT = 0; G.save(); }
@@ -605,7 +604,8 @@
       else if (ev === 'cone') { G.st.fuel = Math.max(0, G.st.fuel - G.FUEL.cone); G.sfx.tap(); }
       else if (ev === 'gem') { run.gems++; run.score += 10; G.sfx.coin(run.gems % 5); }
       else if (ev === 'pass') { run.pass++; run.score += 5; say('עקיפה! +5'); }
-      else if (ev === 'nitro') { G.sfx.boost(); say('ניטרו!'); }
+      else if (ev === 'nitro') { G.sfx.boost(); say('ניטרו חינם!'); }
+      else if (ev === 'turn') { say(d.dir > 0 ? (d.sharp ? 'פנייה חדה ימינה  ❯❯' : 'פנייה ימינה  ❯') : (d.sharp ? '❮❮  פנייה חדה שמאלה' : '❮  פנייה שמאלה'), 'turn'); }
     });
     bumpFuel();
   }
@@ -860,8 +860,7 @@
 
   function pSettings(el) {
     var s = G.st.settings, armed = false;
-    el.innerHTML = '<label class="stack small">כמה שאלות עד זמן משחק (0 = בלי הפסקות משחק)<input id="qpp" inputmode="numeric" value="' + s.qPerPlay + '"></label>' +
-      '<label class="stack small">כמה דלק נותנת תשובה נכונה<select id="fm">' + [[0.5, 'מעט (חצי)'], [1, 'רגיל'], [1.5, 'הרבה (פי 1.5)'], [2, 'המון (פי 2)']].map(function (o) { return '<option value="' + o[0] + '"' + (s.fuelMul == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+    el.innerHTML = '<label class="stack small">כמה דלק נותנת תשובה נכונה<select id="fm">' + [[0.5, 'מעט (חצי)'], [1, 'רגיל'], [1.5, 'הרבה (פי 1.5)'], [2, 'המון (פי 2)']].map(function (o) { return '<option value="' + o[0] + '"' + (s.fuelMul == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="stack small">איך המורה מכתיבה?<select id="pm"><option value="en"' + (s.prompt === 'en' ? ' selected' : '') + '>אומרת את המילה באנגלית</option><option value="he"' + (s.prompt === 'he' ? ' selected' : '') + '>אומרת את המילה בעברית</option></select></label>' +
       '<label class="stack small">מהירות הקראה<select id="rt">' + [[0.75, 'איטית'], [0.9, 'רגילה'], [1.05, 'מהירה']].map(function (o) { return '<option value="' + o[0] + '"' + (s.rate == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="stack small">קול<select id="vc"><option value="auto"' + (s.voice !== 'claude' ? ' selected' : '') + '>הקול של המכשיר</option><option value="claude"' + (s.voice === 'claude' ? ' selected' : '') + '>קול Claude (כשזמין)</option></select></label>' +
@@ -874,7 +873,7 @@
     $('#svs').onclick = function () {
       s.prompt = $('#pm').value; s.rate = +$('#rt').value; s.voice = $('#vc').value; s.ai = $('#ai').checked;
       var p = $('#pin').value.replace(/\D/g, ''); G.st.pin = p.length >= 4 ? p : G.st.pin;
-      var q = parseInt($('#qpp').value, 10); s.qPerPlay = isNaN(q) ? 3 : Math.max(0, Math.min(12, q)); s.fuelMul = +$('#fm').value || 1; G.save(); flash('נשמר');
+      s.fuelMul = +$('#fm').value || 1; G.save(); flash('נשמר');
     };
     $('#cp').onclick = function () { try { navigator.clipboard.writeText(JSON.stringify(G.st)).then(function () { $('#msg').textContent = 'הגיבוי הועתק.'; }, function () { $('#msg').textContent = 'ההעתקה נחסמה בדפדפן.'; }); } catch (e) { $('#msg').textContent = 'ההעתקה נחסמה בדפדפן.'; } };
     $('#rs').onclick = function () {

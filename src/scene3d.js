@@ -147,7 +147,7 @@ let city = CITIES.city_downtown, cityId = 'city_downtown';
 let speed = 15, target = 15, boostT = 0, shake = 0, dist = 0, fovKick = 0, panelTop = 0, viewOff = 0, mode = 'show';
 let car, carMirror, carKey = '', glowMesh, glowLight, headSpot, lampLight, shadowMesh;
 let world = {}, scroll = [], PERIOD = 300, quality = 1.5, slow = 0, frames = 0;
-const drive = { on: false, stopped: false, x: 0, steer: 0, steerS: 0, top: 28, handling: 7, nitro: 0, inv: 0, curveT: 3, curveTarget: 0, cb: null, dist: 0 };
+const drive = { boost: false, on: false, stopped: false, x: 0, steer: 0, steerS: 0, top: 28, handling: 7, nitro: 0, inv: 0, curveT: 3, curveTarget: 0, cb: null, dist: 0 };
 let actors = null, traffic = [], works = [], gems = [], nitros = [];
 const LANES = [-5, 0, 5];
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3(), tmpS = new THREE.Vector3(), camPos = new THREE.Vector3(3, 1.4, 5), camLook = new THREE.Vector3(0, 0.6, -1);
@@ -401,17 +401,24 @@ function frame() {
   frames++; if (frames > 60 && frames < 400) { if (dt > 0.03) slow++; if (frames === 399 && slow > 150 && quality > 1) { quality = 1; bloom.strength = 0.6; resize(); } }
   if (drive.on) {
     drive.nitro = Math.max(0, drive.nitro - dt); drive.inv = Math.max(0, drive.inv - dt);
-    const tg = drive.stopped ? 0 : drive.top * (drive.nitro > 0 ? 1.45 : 1);
-    speed += Math.max(-(drive.stopped ? 9 : 16) * dt, Math.min((drive.nitro > 0 ? 22 : 5.5) * dt, tg - speed));
-    drive.curveT -= dt; if (drive.curveT <= 0) { drive.curveT = 5 + Math.random() * 5; const k = Math.random(); drive.curveTarget = k < 0.28 ? 0 : (Math.random() < 0.5 ? -1 : 1) * (k < 0.7 ? 0.0009 : 0.0016); }
-    uCurve.value += (drive.curveTarget - uCurve.value) * Math.min(1, dt * 0.55);
+    const fast = drive.nitro > 0 || drive.boost;
+    const tg = drive.stopped ? 0 : drive.top * (drive.nitro > 0 ? 1.6 : drive.boost ? 1.45 : 1);
+    speed += Math.max(-(drive.stopped ? 9 : 14) * dt, Math.min((fast ? 24 : 5.5) * dt, tg - speed));
+    // turns: straight / bend / sharp bend, alternating direction often (S-curves)
+    drive.curveT -= dt; if (drive.curveT <= 0 && !drive.stopped) {
+      const k = Math.random(), prev = drive.curveTarget, dir = prev !== 0 ? (Math.random() < 0.7 ? -Math.sign(prev) : Math.sign(prev)) : (Math.random() < 0.5 ? -1 : 1);
+      drive.curveTarget = (prev !== 0 && k < 0.22) ? 0 : dir * (k < 0.6 ? 0.0024 : 0.0046);
+      drive.curveT = drive.curveTarget === 0 ? 2 + Math.random() * 2 : 3.5 + Math.random() * 3.5;
+      if (drive.curveTarget !== 0 && drive.cb) drive.cb('turn', { dir: Math.sign(drive.curveTarget), sharp: Math.abs(drive.curveTarget) > 0.003 });
+    }
+    uCurve.value += (drive.curveTarget - uCurve.value) * Math.min(1, dt * 0.9);
     drive.steerS += (drive.steer - drive.steerS) * Math.min(1, dt * 9);
-    drive.x += (drive.steerS * drive.handling * Math.min(1, speed / 9) - uCurve.value * speed * 62) * dt;
+    drive.x += (drive.steerS * drive.handling * Math.min(1, speed / 9) - (uCurve.value / 0.0046) * 3.7 * Math.min(1.5, speed / 26)) * dt;
     drive.x = Math.max(-6.2, Math.min(6.2, drive.x)); drive.dist += speed * dt;
   } else {
     if (boostT > 0) { boostT -= dt; if (boostT <= 0) target = mode === 'show' ? 15 : 24; }
     speed += (target - speed) * Math.min(1, dt * 2.4);
-    uCurve.value += ((mode === 'chase' ? Math.sin(t * 0.13) * 0.0007 : 0) - uCurve.value) * Math.min(1, dt * 0.6);
+    uCurve.value += ((mode === 'chase' ? Math.sin(t * 0.2) * 0.0018 : 0) - uCurve.value) * Math.min(1, dt * 0.6);
   }
   speed +=  0; dist += speed * dt; shake *= Math.pow(0.02, dt); fovKick += ((speed > 40 ? Math.min(14, (speed - 40) / 5) : 0) - fovKick) * Math.min(1, dt * 5);
   const dz = speed * dt;
@@ -433,14 +440,14 @@ function frame() {
   // car
   const hov = car.userData.hover, bob = hov ? 0.32 + Math.sin(t * 2.6) * 0.06 : Math.sin(t * 9) * 0.004 * Math.min(1, speed / 20);
   const sway = drive.on ? drive.x : Math.sin(t * 0.5) * 0.35;
-  car.position.set(sway, bob, 0); car.rotation.set(-Math.min(0.03, fovKick * 0.003), drive.on ? -drive.steerS * 0.13 : -Math.cos(t * 0.5) * 0.02, (hov ? Math.sin(t * 1.3) * 0.03 : 0) + (drive.on ? drive.steerS * 0.05 : 0));
+  car.position.set(sway, bob, 0); car.rotation.set(-Math.min(0.03, fovKick * 0.003), drive.on ? -drive.steerS * 0.13 - uCurve.value * 55 : -Math.cos(t * 0.5) * 0.02, (hov ? Math.sin(t * 1.3) * 0.03 : 0) + (drive.on ? drive.steerS * 0.05 : 0));
   car.visible = carMirror.visible = !(drive.on && drive.inv > 0 && Math.sin(t * 40) > 0.3);
   updateActors(dt, t, dz, sway);
   world.props.forEach((p) => { p.z += dz; if (p.z > 45) p.z -= PERIOD; p.o.position.set(p.x, 0, p.z); });
-  if (drive.on && drive.cb) drive.cb('tick', { dt, speed, dist: drive.dist, nitro: drive.nitro > 0, stopped: drive.stopped && speed < 0.5 });
+  if (drive.on && drive.cb) drive.cb('tick', { dt, speed, dist: drive.dist, nitro: drive.nitro > 0, boost: drive.boost && !drive.stopped, stopped: drive.stopped && speed < 0.5 });
   carMirror.position.set(sway, -bob, 0); carMirror.rotation.set(-car.rotation.x, car.rotation.y, -car.rotation.z);
   const wr = dist / 0.34; car.userData.wheels.forEach((w) => { w.rotation.x = -wr; }); carMirror.userData.wheels.forEach((w) => { w.rotation.x = -wr; });
-  const fl = Math.max(0, Math.min(1, (speed - 34) / 30)); [car, carMirror].forEach((c) => c.children.forEach((o) => { if (o.geometry && o.geometry.type === 'ConeGeometry') { o.visible = fl > 0.02; o.scale.set(1, fl * (1.6 + Math.random() * 0.8), 1); } }));
+  const fl = drive.on ? ((drive.boost || drive.nitro > 0) && !drive.stopped ? 1 : 0) : Math.max(0, Math.min(1, (speed - 34) / 30)); [car, carMirror].forEach((c) => c.children.forEach((o) => { if (o.geometry && o.geometry.type === 'ConeGeometry') { o.visible = fl > 0.02; o.scale.set(1, fl * (1.6 + Math.random() * 0.8), 1); } }));
   shadowMesh.position.x = glowMesh.position.x = glowLight.position.x = sway; shadowMesh.material.opacity = hov ? 0.45 : 0.85;
   if (glowMesh.userData.c === 'rainbow') { glowMesh.material.color.setHSL((t * 0.25) % 1, 1, 0.55).multiplyScalar(0.8); glowLight.color.setHSL((t * 0.25) % 1, 1, 0.55); }
   headSpot.position.x = sway; headSpot.target.position.x = sway;
@@ -449,10 +456,10 @@ function frame() {
   const tp = drive.on ? (portrait ? tmpV.set(sway * 0.75, 4.6, 11.5) : tmpV.set(sway * 0.75, 3.3, 8.6)) : mode === 'show' ? tmpV.set(5.6 + Math.sin(o) * 1.2, 1.35 + Math.sin(o * 0.7) * 0.2, 6.2 + Math.cos(o) * 0.8) : portrait ? tmpV.set(1.3 + Math.sin(o) * 0.4, 2.7, 10) : tmpV.set(2.4 + Math.sin(o) * 0.5, 1.9, 7.2);
   if (portrait && mode === 'show') tp.multiplyScalar(1.05);
   camPos.lerp(tp, Math.min(1, dt * 1.8));
-  camLook.lerp(drive.on ? tmpS.set(sway * 0.85, 0.9, -9) : tmpS.set(sway * 0.6, 0.65, mode === 'show' ? -0.6 : -5), Math.min(1, dt * (drive.on ? 5 : 2)));
+  camLook.lerp(drive.on ? tmpS.set(sway * 0.85 + uCurve.value * 900, 0.9, -9) : tmpS.set(sway * 0.6, 0.65, mode === 'show' ? -0.6 : -5), Math.min(1, dt * (drive.on ? 5 : 2)));
   if (drive.on) camPos.lerp(tp, Math.min(1, dt * 3));
   camera.position.copy(camPos); camera.position.x += (Math.random() - 0.5) * shake * 0.02; camera.position.y += (Math.random() - 0.5) * shake * 0.02;
-  camera.lookAt(camLook); camera.fov = (portrait ? 58 : 46) + fovKick;
+  camera.lookAt(camLook); if (drive.on) camera.rotateZ(-uCurve.value * 22); camera.fov = (portrait ? 58 : 46) + fovKick;
   // keep the car in the part of the screen the UI leaves free
   camera.clearViewOffset(); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   tmpS.set(sway, 0.55, 0).project(camera); const cy = (1 - tmpS.y) / 2 * H, want = panelTop > 0 ? Math.min(cy, Math.max(70, panelTop - 78)) : cy;
@@ -520,8 +527,9 @@ G.sceneInit = function (cv) {
   G.sceneBump = () => { target = 5; boostT = 0.6; shake = 14; };
   G.sceneCruise = (v) => { if (drive.on) { drive.on = false; drive.cb = null; setDriveProps(false); } mode = v <= 150 ? 'show' : 'chase'; target = mode === 'show' ? 15 : 24; };
   // free-drive mini game
-  G.driveStart = (o, cb) => { Object.assign(drive, { on: true, stopped: false, x: 0, steer: 0, steerS: 0, nitro: 0, inv: 1.5, dist: 0, curveT: 3, curveTarget: 0, top: o.top, handling: o.handling, cb }); mode = 'chase'; setDriveProps(true); traffic.forEach((c, i) => { c.z = -70 - i * 40; c.lane = i % 3; c.x = LANES[c.lane]; c.passed = false; }); };
+  G.driveStart = (o, cb) => { Object.assign(drive, { on: true, boost: false, stopped: false, x: 0, steer: 0, steerS: 0, nitro: 0, inv: 1.5, dist: 0, curveT: 2, curveTarget: 0, top: o.top, handling: o.handling, cb }); mode = 'chase'; setDriveProps(true); traffic.forEach((c, i) => { c.z = -70 - i * 40; c.lane = i % 3; c.x = LANES[c.lane]; c.passed = false; }); };
   G.driveSteer = (v) => { drive.steer = v; };
+  G.driveBoost = (on) => { drive.boost = !!on; };
   G.driveEnd = () => { drive.stopped = true; };
   G.drawPreview = preview;
 };
