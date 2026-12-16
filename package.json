@@ -1,0 +1,11 @@
+{
+  "name": "spell-city",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/scene3d.js --bundle --minify --format=iife --outfile=js/scene3d.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "three": "^0.170.0"
+  }
+}

@@ -30,7 +30,8 @@
 | `js/analyzer.js` | יישור Damerau-Levenshtein וסיווג טעויות |
 | `js/store.js` | מצב, שמירה (localStorage + ענן ב-artifact), סולם למידה |
 | `js/economy.js` | תגמולים, חנות, דרגות, משימות, פרסים אמיתיים |
-| `js/scene.js` | העיר והרכבים (Canvas, הכל פרוצדורלי) |
+| `src/scene3d.js` → `js/scene3d.js` | העולם התלת-ממדי (three.js): עיר, כביש רטוב, רכבים. בנייה: `npm install && npm run build` |
+| `js/scene.js` | גרסת דו-ממד, גיבוי למכשירים בלי WebGL |
 | `js/audio.js` | הקראה (Web Speech / קול Claude) ואפקטים |
 | `js/coach.js` | שיחות עם Claude ודוח מקומי |
 | `js/app.js` | מסכים ומצבי משחק |
