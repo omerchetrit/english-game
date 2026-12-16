@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Spell City</title>
+<meta name="claude:search" content="Spell City is a neon night-city driving game that prepares a Hebrew-speaking 5th grader for an English spelling dictation. The child hears each word and spells it with letter tiles, fill-in and typing; correct answers boost the car and earn coins for cars, paint, underglow and new city districts. Includes a paper-dictation mode, a parent area for the weekly word list and real-world rewards, and an AI coach that explains spelling error patterns.">
+<meta name="theme-color" content="#07031f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Fredoka:wght@500;600&family=Rubik:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="world" aria-hidden="true"></canvas>
+<div id="app">
+  <header class="hud" id="hud"></header>
+  <main id="view"><div class="title"><div class="logo">SPELL<span>CITY</span></div><div class="tag">טוען את העיר…</div></div></main>
+</div>
+<script src="js/words.js"></script>
+<script src="js/analyzer.js"></script>
+<script src="js/store.js"></script>
+<script src="js/economy.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/coach.js"></script>
+<script src="js/app.js"></script>
+<script>
+{
+  // Installable PWA outside claude.ai (service workers are blocked inside the artifact frame).
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude\.ai|claudeusercontent/.test(location.host)) {
+    try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+  }
+}
+</script>
+</body>
+</html>
