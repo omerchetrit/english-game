@@ -214,3 +214,11 @@ th{color:var(--mute);font-weight:500}
 .joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8ff3ff,#2b6bff);box-shadow:0 4px 14px rgba(0,0,0,.5)}
 .boostb{position:absolute;right:18px;bottom:118px;width:92px;height:92px;border-radius:50%;font-weight:900;font-size:19px;background:linear-gradient(135deg,rgba(255,157,46,.85),rgba(255,61,240,.85));border:2px solid rgba(255,255,255,.55);box-shadow:0 0 22px rgba(255,120,46,.5);touch-action:none}
 .boostb.on{transform:scale(.92);background:linear-gradient(135deg,#ffe86b,#ff7a2e);color:#2a1600;box-shadow:0 0 40px #ffb02e}
+
+/* parent fuel panel */
+.frow{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.frow>span:first-child{flex:1;font-size:15px}.frow small{display:block;color:var(--mute);font-size:13px}
+.fin{display:flex;align-items:center;gap:6px;flex:none}.fin input{width:5.2em;text-align:center;direction:ltr}.fin select{width:auto;max-width:11em}.fin em{font-style:normal;color:var(--mute);font-size:13px;min-width:3em}
+button.chip{min-height:36px;cursor:pointer;color:inherit}
+.fuelpop{position:fixed;z-index:35;transform:translateX(-50%);font-weight:900;color:var(--ok);text-shadow:0 0 10px rgba(125,255,58,.7),0 2px 6px #000;pointer-events:none;animation:fpop 1.3s ease-out forwards;white-space:nowrap}
+@keyframes fpop{0%{opacity:0;margin-top:14px}20%{opacity:1;margin-top:0}75%{opacity:1}100%{opacity:0;margin-top:-10px}}

@@ -49,6 +49,11 @@
   }
   function pendingParent() { return G.st.requests.some(function (q) { return q.status === 'wait'; }) || !!G.st.pendingPaper; }
   function bumpCoins() { var n = $('#coinN'); if (n) n.textContent = G.st.coins; }
+  function fuelPop(sec, full) {
+    var p = $('#fuelPill'); if (!p) return; var r = p.getBoundingClientRect(), el = document.createElement('div');
+    el.className = 'fuelpop'; el.textContent = full ? (sec > 0.5 ? '+' + G.fmtFuel(sec) + ' · ' : '') + 'המיכל מלא' : '+' + G.fmtFuel(sec);
+    el.style.left = (r.left + r.width / 2) + 'px'; el.style.top = (r.bottom + 4) + 'px'; document.body.appendChild(el); setTimeout(function () { el.remove(); }, 1300);
+  }
   function bumpFuel(pulse) { var n = $('#fuelN'); if (n) n.textContent = G.fmtFuel(G.st.fuel); var p = $('#fuelPill'); if (p && pulse) { p.classList.remove('pulse'); void p.offsetWidth; p.classList.add('pulse'); } }
 
   function flyCoins(fromEl, n) {
@@ -95,8 +100,8 @@
       '<div class="sheet stack"><div class="panel stack">' +
       (goal ? '<div class="row" style="justify-content:space-between"><span>היעד הבא: <b>' + esc(goal.he) + '</b></span><span class="coin" dir="ltr">' + Math.min(G.st.coins, goal.price) + ' / ' + goal.price + '</span></div><div class="bar gold"><i style="width:' + Math.min(100, G.st.coins / Math.max(1, goal.price) * 100) + '%"></i></div>' : '<div>קנית את כל מה שזמין כרגע! פריטים חדשים מגיעים כל שבוע.</div>') +
       '<button class="btn go big" id="goBtn">' + I.play + 'סע! סבב אימון</button>' +
-      (G.driveStart ? '<button class="btn cy big" id="drvBtn"' + (G.st.fuel < 3 ? ' disabled' : '') + '>' + I.wheel + 'נהיגה חופשית<span class="tank"><i style="width:' + (G.st.fuel / G.tankMax() * 100) + '%"></i></span><span dir="ltr" class="small">' + Math.round(G.st.fuel) + '/' + G.tankMax() + '</span></button>' + (G.st.fuel < 3 ? '<div class="note">המיכל ריק. כל תשובה נכונה בסבב אימון מוסיפה זמן נהיגה.</div>' : '') : '') +
-      (capped ? '<div class="note">ענית היום על ' + G.FULL_Q + ' שאלות בתגמול מלא — מעכשיו רבע מטבעות ודלק. מחר הכל חוזר למלא. מוח שישן — זוכר יותר.</div>' : '<div class="note">' + (G.driveStart ? 'כל תשובה נכונה ממלאת דלק לנהיגה. ' : '') + 'היום: <span dir="ltr">' + (d.q || 0) + ' / ' + G.FULL_Q + '</span> שאלות בתגמול מלא.</div>') +
+      (G.driveStart ? '<button class="btn cy big" id="drvBtn"' + (G.st.fuel < 3 || G.playLeft() <= 0 ? ' disabled' : '') + '>' + I.wheel + 'נהיגה חופשית<span class="tank"><i style="width:' + (G.st.fuel / G.tankMax() * 100) + '%"></i></span><span dir="ltr" class="small">' + G.fmtFuel(G.st.fuel) + '</span></button>' + (G.playLeft() <= 0 ? '<div class="note">סיימת את זמן המשחק של היום. הדלק שצברת נשמר למחר.</div>' : G.st.fuel < 3 ? '<div class="note">המיכל ריק. כל תשובה נכונה בסבב אימון מוסיפה זמן נהיגה.</div>' : '') : '') +
+      '<div class="note">' + (G.driveStart ? 'כל תשובה נכונה = <b dir="ltr">+' + G.fmtFuel(G.fuelPerAnswer(false)) + '</b> דקות נהיגה. ' : '') + (capped ? 'ענית היום על ' + G.FULL_Q + ' שאלות — מעכשיו רבע מטבעות (הדלק לא מושפע).' : '') + '</div>' +
       '<div class="grid4">' +
       '<button class="tile" id="shopBtn">' + I.car + 'מוסך</button>' +
       '<button class="tile" id="testBtn">' + I.test + 'מבחן<span class="note" dir="ltr">' + mastered + '/' + G.st.list.length + '</span></button>' +
@@ -327,14 +332,14 @@
     var w = it.w, inf = info(w), res = G.analyze(w, typed, inf);
     if (!(res.almost && !it.retry && (it.mode === 'type' || it.mode === 'missing')) || res.ok) { var dq = G.dayRec(); dq.q = (dq.q || 0) + 1; }
     if (res.ok) {
-      var wasMissed = R.missed[w];
+      var wasMissed = R.missed[w], d0 = G.dayRec();
       var rec = G.record(w, it.mode, true, res, { typed: typed, hint: it.hint, retry: it.retry });
       var c = G.earn(rewardFor(it, w));
       R.combo++; R.best = Math.max(R.best, R.combo);
       if (R.combo % 5 === 0) { c += G.earn(G.EARN.combo5 * G.roundFactor()); }
       if (rec.mastered) { c += G.earn(G.EARN.mastered); R.mastered.push(w); }
-      var fu = G.fuelPerAnswer(it.mode) * (it.hint || it.retry ? 0.5 : 1) * G.roundFactor() + (rec.mastered ? G.FUEL.mastered : 0);
-      R.fuel += G.addFuel(fu); bumpFuel(true);
+      var fu = G.fuelPerAnswer(it.hint || it.retry) + (rec.mastered ? G.fuelCfg().fuelMastered : 0), got = G.addFuel(fu);
+      R.fuel += got; d0.fuelEarned = (d0.fuelEarned || 0) + got; bumpFuel(true); fuelPop(got, got < fu - 0.5);
       R.coins += c;
       var d = G.dayRec();
       if (it.mode === 'type' && !it.hint) d.typed = (d.typed || 0) + 1;
@@ -543,10 +548,10 @@
 
   function driveScreen(brk) {
     brk = brk === true && !!R;
-    if (!G.driveStart || G.st.fuel < 3) return brk ? next() : home();
+    if (!G.driveStart || G.st.fuel < 3 || G.playLeft() <= 0) return brk ? next() : home();
     function resume() { screen = 'round'; G.sceneCruise(220); next(); }
     screen = 'drive'; keyHandler = null; driveKeys = {}; view.className = 'drive'; renderHud();
-    var joyB = false, btnB = false;
+    var joyB = false, btnB = false, dayR = G.dayRec();
     var spec = G.driveSpec(), run = { score: 0, gems: 0, pass: 0, crashes: 0, dist: 0, over: false, saveT: 0 };
     view.innerHTML = '<div class="dhud"><button class="ibtn" id="dq" aria-label="יציאה">' + I.back + '</button>' +
       '<div class="dg"><div class="row" style="justify-content:space-between"><span>' + I.fuel.replace('<svg', '<svg width="18" height="18"') + ' דלק</span><b id="dfN" dir="ltr"></b></div><div class="tank big"><i id="dfB"></i></div></div>' +
@@ -579,10 +584,10 @@
       G.driveBoost(false); G.driveBrake && G.driveBrake(false);
       if (quit) { if (brk) return resume(); G.sceneCruise(140); return home(); }
       if (rec) G.sfx.level();
-      overlay('<h2>' + (G.st.fuel <= 0 ? 'נגמר הדלק!' : 'סוף הנסיעה') + '</h2>' + (rec ? '<div class="chip" style="align-self:center">שיא חדש!</div>' : '') +
+      overlay('<h2>' + (run.dayLimit ? 'נגמר זמן המשחק להיום' : G.st.fuel <= 0 ? 'נגמר הדלק!' : 'סוף הנסיעה') + '</h2>' + (rec ? '<div class="chip" style="align-self:center">שיא חדש!</div>' : '') +
         '<div class="grid3"><div><div class="burst" dir="ltr" style="font-size:34px">' + total + '</div><div class="small mute">ניקוד</div></div><div><div class="burst" dir="ltr" style="font-size:34px;color:var(--cyan)">' + Math.round(run.dist) + '</div><div class="small mute">מטרים</div></div><div><div class="burst" dir="ltr" style="font-size:34px;color:var(--pink)">' + run.pass + '</div><div class="small mute">עקיפות</div></div></div>' +
         '<p class="small mute">השיא שלך: <span dir="ltr">' + d.bestScore + '</span> · יהלומים: ' + run.gems + ' · התנגשויות: ' + run.crashes + '</p>' +
-        '<p>רוצה לנסוע עוד? כל תשובה נכונה ממלאת דלק.</p>' +
+        (run.dayLimit ? '<p>הדלק שנשאר (<span dir="ltr">' + G.fmtFuel(G.st.fuel) + '</span>) נשמר למחר.</p>' : '<p>רוצה לנסוע עוד? כל תשובה נכונה = <span dir="ltr">+' + G.fmtFuel(G.fuelPerAnswer(false)) + '</span> נהיגה.</p>') +
         '<button class="btn go big" id="dl">' + I.play + (brk ? 'ממשיכים: עוד שאלות = עוד דלק' : 'סבב אימון = דלק') + '</button><button class="btn" id="dh">לעיר</button>', function (o, close) {
           $('#dl', o).onclick = function () { close(); if (brk) return resume(); G.sceneCruise(220); startRound(); };
           $('#dh', o).onclick = function () { close(); G.sceneCruise(140); home(); };
@@ -596,8 +601,10 @@
         if (screen !== 'drive') return;
         run.dist = d.dist;
         if (!run.ending) {
-          G.st.fuel = Math.max(0, G.st.fuel - spec.burn * (d.boost ? 2 : 1) * d.dt);
+          G.st.fuel = Math.max(0, G.st.fuel - spec.burn * (d.boost ? spec.boostBurn : 1) * d.dt);
+          dayR.played = (dayR.played || 0) + d.dt;
           if (G.st.fuel <= 0) { run.ending = true; G.driveEnd(); say('נגמר הדלק', 'bad'); msgT = 9; }
+          else if (G.playLeft() <= 0) { run.ending = true; run.dayLimit = true; G.driveEnd(); say('נגמר זמן המשחק להיום', 'bad'); msgT = 9; }
         } else if (d.stopped) finish(false);
         run.saveT += d.dt; if (run.saveT > 3) { run.saveT = 0; G.save(); }
         var pct = G.st.fuel / G.tankMax() * 100;
@@ -773,14 +780,14 @@
     view.className = '';
     if (tab) ptab = tab;
     screen = 'parent'; keyHandler = null; renderHud();
-    var tabs = { words: 'רשימת מילים', progress: 'התקדמות', rewards: 'פרסים', settings: 'הגדרות' };
+    var tabs = { words: 'רשימת מילים', fuel: 'דלק ומשחק', progress: 'התקדמות', rewards: 'פרסים', settings: 'הגדרות' };
     view.innerHTML = '<div class="sheet"><div class="panel stack"><div class="row"><button class="ibtn" id="bk" aria-label="חזרה">' + I.back + '</button><h2 style="flex:1">אזור הורים</h2></div>' +
       (G.st.pendingPaper ? '<button class="btn gold" id="pp">' + I.test + 'יש הכתבה על דף שמחכה לבדיקה</button>' : '') +
       '<div class="tabs">' + Object.keys(tabs).map(function (t) { return '<button class="' + (t === ptab ? 'on' : '') + '" data-t="' + t + '">' + tabs[t] + (t === 'rewards' && G.st.requests.some(function (q) { return q.status === 'wait'; }) ? ' •' : '') + '</button>'; }).join('') + '</div><div id="pb"></div></div></div>';
     $('#bk').onclick = home;
     if ($('#pp')) $('#pp').onclick = paperCheck;
     $$('[data-t]').forEach(function (b) { b.onclick = function () { parentPanel(b.dataset.t); }; });
-    ({ words: pWords, progress: pProgress, rewards: pRewards, settings: pSettings })[ptab]($('#pb'));
+    ({ words: pWords, fuel: pFuel, progress: pProgress, rewards: pRewards, settings: pSettings })[ptab]($('#pb'));
   }
 
   function pWords(el) {
@@ -867,9 +874,49 @@
     $$('[data-del]').forEach(function (b) { b.onclick = function () { G.st.rewards = collect().filter(function (r) { return r.id !== b.dataset.del; }); G.save(); parentPanel('rewards'); }; });
   }
 
+  // Full parent control over play time. Everything that affects fuel is on this one screen.
+  function pFuel(el) {
+    var s = G.st.settings, c = G.fuelCfg(), d = G.dayRec();
+    function num(id, label, val, unit, hint) { return '<label class="frow"><span>' + label + (hint ? '<small>' + hint + '</small>' : '') + '</span><span class="fin"><input id="' + id + '" inputmode="decimal" value="' + val + '"><em>' + unit + '</em></span></label>'; }
+    el.innerHTML = '<div class="memo" id="fsum"></div>' +
+      '<h3>כמה משחק מקבלים</h3>' +
+      num('f_sec', 'זמן נהיגה לכל תשובה נכונה', c.fuelSec, 'שניות', 'זהה לכל סוגי השאלות') +
+      '<div class="row">' + [[6, 'דקה ל-10'], [18, '3 דק׳ ל-10'], [30, '5 דק׳ ל-10'], [60, '10 דק׳ ל-10'], [120, '20 דק׳ ל-10']].map(function (o) { return '<button class="chip" data-ps="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<label class="frow"><span>תשובה נכונה אחרי רמז או ניסיון שני</span><span class="fin"><select id="f_help">' + [['full', 'זמן מלא'], ['half', 'חצי מהזמן'], ['none', 'בלי זמן']].map(function (o) { return '<option value="' + o[0] + '"' + (c.fuelHelp === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></span></label>' +
+      num('f_mas', 'בונוס כשמילה עוברת ל"שליטה"', c.fuelMastered, 'שניות') +
+      '<h3>מגבלות</h3>' +
+      num('f_tank', 'כמה אפשר לצבור (גודל המיכל)', c.tankMin, 'דקות', 'מעבר לזה תשובות לא מוסיפות') +
+      num('f_day', 'מקסימום זמן משחק ביום', c.dayPlayMin, 'דקות', '0 = בלי הגבלה') +
+      '<h3>מה שורף דלק בזמן הנהיגה</h3>' +
+      num('f_crash', 'התנגשות מורידה', c.crashSec, 'שניות', '0 = בלי קנס') +
+      '<label class="frow"><span>בוסט שורף דלק</span><span class="fin"><select id="f_boost">' + [[1, 'רגיל (בלי תוספת)'], [1.5, 'פי 1.5'], [2, 'פי 2'], [3, 'פי 3']].map(function (o) { return '<option value="' + o[0] + '"' + (c.boostBurn == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></span></label>' +
+      '<button class="btn cy big" id="f_save">שמירה</button>' +
+      '<h3>המיכל עכשיו</h3><div class="row"><b class="burst" dir="ltr" style="font-size:34px;color:var(--ok)" id="f_now"></b><span class="small mute" id="f_cap"></span></div>' +
+      '<div class="row"><button class="btn" data-fa="60">+ דקה</button><button class="btn" data-fa="300">+ 5 דקות</button><button class="btn" data-fa="-60">− דקה</button><button class="btn" data-fa="full">מילוי</button><button class="btn" data-fa="zero">ריקון</button></div>' +
+      '<h3>היום</h3><div class="grid3" style="text-align:center"><div><div class="burst" style="font-size:30px">' + (d.q || 0) + '</div><div class="small mute">תשובות</div></div><div><div class="burst" dir="ltr" style="font-size:30px;color:var(--ok)">' + G.fmtFuel(d.fuelEarned || 0) + '</div><div class="small mute">דלק שנצבר</div></div><div><div class="burst" dir="ltr" style="font-size:30px;color:var(--cyan)">' + G.fmtFuel(d.played || 0) + '</div><div class="small mute">זמן משחק</div></div></div>' +
+      '<button class="btn" id="f_rst">איפוס מונה המשחק של היום</button>';
+    function val(id, lo, hi, def) { var v = parseFloat(String($('#' + id).value).replace(',', '.')); return isNaN(v) ? def : Math.max(lo, Math.min(hi, v)); }
+    function read() { return { fuelSec: val('f_sec', 0, 3600, c.fuelSec), fuelHelp: $('#f_help').value, fuelMastered: val('f_mas', 0, 3600, c.fuelMastered), tankMin: val('f_tank', 0.5, 600, c.tankMin), dayPlayMin: val('f_day', 0, 1440, c.dayPlayMin), crashSec: val('f_crash', 0, 600, c.crashSec), boostBurn: +$('#f_boost').value || 1 }; }
+    function sum() {
+      var n = read(), tank = n.tankMin * 60 + 60 * G.upLvl('tank'), ten = n.fuelSec * 10, eco = G.upLvl('eco');
+      $('#fsum').innerHTML = '<b>10 תשובות נכונות = <span dir="ltr">' + G.fmtFuel(ten) + '</span> דקות נהיגה</b> (תשובה אחת = <span dir="ltr">' + G.fmtFuel(n.fuelSec) + '</span>).' +
+        '<br>המיכל מתמלא אחרי ' + (n.fuelSec > 0 ? Math.ceil(tank / n.fuelSec) : '∞') + ' תשובות ומחזיק <span dir="ltr">' + G.fmtFuel(tank) + '</span>' + (G.upLvl('tank') ? ' (כולל שדרוג מיכל שהילד קנה)' : '') + '.' +
+        (ten > tank ? '<br><b class="bad-t">שימו לב: 10 תשובות נותנות יותר ממה שהמיכל מחזיק. הגדילו את המיכל, אחרת העודף יאבד.</b>' : '') +
+        (n.dayPlayMin > 0 ? '<br>מגבלה יומית: ' + n.dayPlayMin + ' דקות משחק.' : '<br>אין מגבלת משחק יומית.') +
+        (eco ? '<br>לילד יש שדרוג "חיסכון בדלק" ברמה ' + eco + ': כל שנייה של דלק מספיקה ל-' + (1 / (1 - 0.1 * eco)).toFixed(2) + ' שניות נהיגה.' : '');
+      $('#f_now').textContent = G.fmtFuel(G.st.fuel); $('#f_cap').textContent = 'מתוך ' + G.fmtFuel(G.tankMax());
+    }
+    sum();
+    $$('#pb input, #pb select').forEach(function (i) { i.addEventListener('input', sum); });
+    $$('[data-ps]').forEach(function (b) { b.onclick = function () { $('#f_sec').value = b.dataset.ps; sum(); }; });
+    $('#f_save').onclick = function () { Object.assign(s, read()); G.st.fuel = Math.min(G.st.fuel, G.tankMax()); G.save(); renderHud(); flash('נשמר'); c = G.fuelCfg(); sum(); };
+    $$('[data-fa]').forEach(function (b) { b.onclick = function () { var a = b.dataset.fa; G.st.fuel = a === 'full' ? G.tankMax() : a === 'zero' ? 0 : Math.max(0, Math.min(G.tankMax(), G.st.fuel + (+a))); G.save(); renderHud(); sum(); }; });
+    $('#f_rst').onclick = function () { d.played = 0; G.save(); parentPanel('fuel'); };
+  }
+
   function pSettings(el) {
     var s = G.st.settings, armed = false;
-    el.innerHTML = '<label class="stack small">כמה דקות משחק מקבלים על 10 תשובות נכונות<select id="pmn">' + [1, 2, 3, 4, 5, 8, 10].map(function (o) { return '<option value="' + o + '"' + ((s.playMin || 3) == o ? ' selected' : '') + '>' + o + ' דקות</option>'; }).join('') + '</select></label>' +
+    el.innerHTML =
       '<label class="stack small">איך המורה מכתיבה?<select id="pm"><option value="en"' + (s.prompt === 'en' ? ' selected' : '') + '>אומרת את המילה באנגלית</option><option value="he"' + (s.prompt === 'he' ? ' selected' : '') + '>אומרת את המילה בעברית</option></select></label>' +
       '<label class="stack small">מהירות הקראה<select id="rt">' + [[0.75, 'איטית'], [0.9, 'רגילה'], [1.05, 'מהירה']].map(function (o) { return '<option value="' + o[0] + '"' + (s.rate == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="stack small">קול<select id="vc"><option value="auto"' + (s.voice !== 'claude' ? ' selected' : '') + '>הקול של המכשיר</option><option value="claude"' + (s.voice === 'claude' ? ' selected' : '') + '>קול Claude (כשזמין)</option></select></label>' +
@@ -882,7 +929,7 @@
     $('#svs').onclick = function () {
       s.prompt = $('#pm').value; s.rate = +$('#rt').value; s.voice = $('#vc').value; s.ai = $('#ai').checked;
       var p = $('#pin').value.replace(/\D/g, ''); G.st.pin = p.length >= 4 ? p : G.st.pin;
-      s.playMin = +$('#pmn').value || 3; G.save(); flash('נשמר');
+      G.save(); flash('נשמר');
     };
     $('#cp').onclick = function () { try { navigator.clipboard.writeText(JSON.stringify(G.st)).then(function () { $('#msg').textContent = 'הגיבוי הועתק.'; }, function () { $('#msg').textContent = 'ההעתקה נחסמה בדפדפן.'; }); } catch (e) { $('#msg').textContent = 'ההעתקה נחסמה בדפדפן.'; } };
     $('#rs').onclick = function () {

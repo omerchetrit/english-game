@@ -13,7 +13,7 @@
       days: {}, missions: {}, chests: {}, log: [], reports: [], tests: [],
       rewards: [{ id: 'r1', name: '30 דקות מסך נוספות', cost: 600 }, { id: 'r2', name: 'ערב פיצה', cost: 2000 }],
       requests: [], pin: '123456',
-      settings: { prompt: 'en', playMin: 3, rate: 0.9, sound: true, ai: true, voice: 'auto' },
+      settings: { prompt: 'en', rate: 0.9, sound: true, ai: true, voice: 'auto' },
       badges: {}, seenIntro: false, mastered: {},
       fuel: 60, up: {}, drive: { best: 0, bestScore: 0, runs: 0 }
     };
@@ -27,6 +27,8 @@
     G.st.equip = Object.assign(fresh().equip, G.st.equip || {});
     G.st.up = G.st.up || {}; G.st.drive = Object.assign({ best: 0, bestScore: 0, runs: 0 }, G.st.drive || {});
     if (typeof G.st.fuel !== 'number') G.st.fuel = 30;
+    // older saves stored "minutes per 10 answers": convert to explicit seconds per answer
+    var ss = G.st.settings; if (ss.fuelSec == null && ss.playMin) ss.fuelSec = ss.playMin * 6; delete ss.playMin; delete ss.fuelMul;
     if (!G.st.pin) G.st.pin = '123456';
     G.ensureWords();
     return G.st;

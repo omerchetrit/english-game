@@ -127,19 +127,24 @@
   };
 
   /* ---- Fuel + car upgrades (free-drive mode). Fuel comes ONLY from correct answers. ---- */
-  // Fuel is measured in seconds of driving. The parent sets minutes of play per 10 correct answers (default 3).
-  G.FUEL = { w: { choose: 0.6, tiles: 0.8, missing: 1, type: 1.3 }, mastered: 20, burn: 1.0, crash: 5, cone: 1.5 };
-  G.fuelPerAnswer = function (mode) { return ((G.st.settings.playMin || 3) * 60 / 10) * (G.FUEL.w[mode] || 0); };
+  // Fuel is measured in seconds of driving and is fully parent-controlled (parent area -> "דלק ומשחק").
+  // Nothing hidden: no per-mode weights, no daily reduction. One correct answer = settings.fuelSec seconds.
+  G.FUEL = { cone: 1.5 };
+  G.FUEL_DEFAULTS = { fuelSec: 18, fuelHelp: 'half', fuelMastered: 20, tankMin: 10, dayPlayMin: 0, crashSec: 5, boostBurn: 2 };
+  G.fuelCfg = function () { var s = G.st.settings, o = {}; Object.keys(G.FUEL_DEFAULTS).forEach(function (k) { o[k] = s[k] != null ? s[k] : G.FUEL_DEFAULTS[k]; }); return o; };
+  G.fuelPerAnswer = function (helped) { var c = G.fuelCfg(); return c.fuelSec * (helped ? ({ full: 1, half: 0.5, none: 0 })[c.fuelHelp] : 1); };
   G.fmtFuel = function (s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  // daily play-time limit (0 = unlimited)
+  G.playLeft = function () { var m = G.fuelCfg().dayPlayMin; return m > 0 ? Math.max(0, m * 60 - (G.dayRec().played || 0)) : Infinity; };
   G.UPGRADES = [
     { id: 'engine', he: 'מנוע', desc: 'מהירות מרבית גבוהה יותר', prices: [120, 300, 650, 1200] },
-    { id: 'tank', he: 'מיכל דלק', desc: 'מיכל גדול יותר = נסיעה ארוכה יותר', prices: [100, 250, 550, 1000] },
+    { id: 'tank', he: 'מיכל דלק', desc: 'כל רמה מוסיפה דקה למיכל', prices: [100, 250, 550, 1000] },
     { id: 'tires', he: 'צמיגים', desc: 'היגוי חד יותר בפניות', prices: [90, 220, 480, 900] },
     { id: 'bumper', he: 'פגוש מחוזק', desc: 'התנגשות מבזבזת פחות דלק', prices: [80, 200, 420, 800] },
     { id: 'eco', he: 'חיסכון בדלק', desc: 'המנוע שורף פחות דלק', prices: [110, 280, 600, 1100] }
   ];
   G.upLvl = function (id) { return (G.st.up && G.st.up[id]) || 0; };
-  G.tankMax = function () { return 300 + 75 * G.upLvl('tank'); };
+  G.tankMax = function () { return G.fuelCfg().tankMin * 60 + 60 * G.upLvl('tank'); };
   G.addFuel = function (n) { var b = G.st.fuel; G.st.fuel = Math.max(0, Math.min(G.tankMax(), G.st.fuel + n)); return G.st.fuel - b; };
   G.buyUpgrade = function (id) {
     var u = G.UPGRADES.filter(function (x) { return x.id === id; })[0], l = G.upLvl(id);
@@ -147,7 +152,8 @@
     G.st.coins -= u.prices[l]; G.st.up[id] = l + 1; G.save(); return true;
   };
   G.driveSpec = function () {
-    return { top: 26 + 5 * G.upLvl('engine'), handling: 6.5 + 1.4 * G.upLvl('tires'), burn: G.FUEL.burn * (1 - 0.1 * G.upLvl('eco')), crash: G.FUEL.crash * (1 - 0.2 * G.upLvl('bumper')) };
+    var c = G.fuelCfg();
+    return { top: 26 + 5 * G.upLvl('engine'), handling: 6.5 + 1.4 * G.upLvl('tires'), burn: 1 - 0.1 * G.upLvl('eco'), boostBurn: c.boostBurn, crash: c.crashSec * (1 - 0.2 * G.upLvl('bumper')) };
   };
 
   // Parent-defined real-world rewards: coins are held when the child asks and refunded if the parent declines.
