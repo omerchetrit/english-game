@@ -501,7 +501,7 @@ function initActors() {
   kinds.forEach((k, i) => {
     const g = buildCar({ car: k, paint: TRAFFIC_COLORS[i % TRAFFIC_COLORS.length], glow: '' }, true), mir = new THREE.Group();
     const sh = new THREE.Group(), sd = new THREE.Mesh(new THREE.PlaneGeometry(3.2, g.userData.L * 1.25).rotateX(-Math.PI / 2), bend(new THREE.MeshBasicMaterial({ map: shared().glow, color: '#000000', transparent: true, opacity: 0.8, depthWrite: false }))); sd.position.y = 0.02; sd.renderOrder = 3; sh.add(sd);
-    const tg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 5).rotateX(-Math.PI / 2), bend(new THREE.MeshBasicMaterial({ map: shared().glow, color: new THREE.Color('#ff1020').multiplyScalar(0.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))); tg.position.set(0, 0.035, 3.8); tg.renderOrder = 4; sh.add(tg); g.add(sh);
+    const tg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 5).rotateX(-Math.PI / 2), bend(new THREE.MeshBasicMaterial({ map: shared().glow, color: new THREE.Color('#ff1020').multiplyScalar(0.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); tg.position.set(0, 0.035, 3.8); tg.renderOrder = 4; sh.add(tg); g.add(sh);
     actors.add(g); actors.add(mir);
     traffic.push({ g, mir, kind: k, i, x: LANES[i % 3], lane: i % 3, z: -40 - i * 36, v: 10 + Math.random() * 7, L: g.userData.L, passed: false });
   });
@@ -545,7 +545,7 @@ function updateActors(dt, t, dz, px) {
     if (drive.on) works.forEach((w) => { if (w.lane === c.lane && c.z - w.z > 0 && c.z - w.z < 40) c.lane = c.lane === 1 ? (Math.random() < 0.5 ? 0 : 2) : 1; });
     traffic.forEach((o) => { if (o !== c && c.z > o.z && c.z - o.z < 20 && (o.lane !== c.lane || c.z - o.z < 9)) c.z += Math.min(6, c.v) * dt; });
     c.x += (LANES[c.lane] - c.x) * Math.min(1, dt * 1.5);
-    const cv = !(jn.on && jn.phase !== 'exit' && c.z < jn.z + 16); c.g.visible = cv; c.mir.visible = cv && !world.lowQ; if (!cv && c.z > jn.z - 40) c.z = -400;
+    const cv = c.z > -135 && !(jn.on && jn.phase !== 'exit' && c.z < jn.z + 16); // beyond ~135 m the road is lost in fog, so a visible car would seem to float c.g.visible = cv; c.mir.visible = cv && !world.lowQ; if (!cv && c.z > jn.z - 40) c.z = -400;
     c.g.position.set(c.x, 0, c.z); c.mir.position.set(c.x, 0, c.z); c.g.rotation.y = c.mir.rotation.y = (LANES[c.lane] - c.x) * -0.03;
     if (D && cv) {
       if (!c.passed && c.z > 4) { c.passed = true; drive.cb && drive.cb('pass'); }
@@ -565,8 +565,8 @@ function updateActors(dt, t, dz, px) {
     w.cones.forEach((c, k) => { const side = w.lane === 0 ? 1 : w.lane === 2 ? -1 : (k % 2 ? 1 : -1); const cx = w.x + side * (0.6 + k * 0.6) * (w.lane === 1 ? 2.4 / (k + 1) : 1), cz = w.z + 7 + k * 6; if (c.hit) { c.hit += dt; c.dx += (cx - px > 0 ? 9 : -9) * dt; c.dz -= 14 * dt; } c.o.position.set(cx + c.dx, c.hit ? Math.max(0, Math.sin(c.hit * 5) * 1.2) : 0, cz + c.dz); c.o.rotation.z = c.hit * 6; if (D && !c.hit && Math.abs(cx - px) < 1.1 && Math.abs(cz) < 2.2) { c.hit = 0.001; drive.cb && drive.cb('cone'); speed *= 0.9; shake = 4; } });
     if (D && !w.hit && drive.inv <= 0 && Math.abs(w.x - px) < 2.6 && Math.abs(w.z) < 2.3) { w.hit = true; crash(); }
   });
-  gems.forEach((g) => { g.z += dz; if (jHide && g.z < jn.z + 12) g.o.visible = false; if (g.z > 12) { g.z = -190 - Math.random() * 90; g.x = LANES[Math.floor(Math.random() * 3)] + (Math.random() - 0.5) * 2; g.o.visible = true; } g.o.position.set(g.x, 0.9 + Math.sin(t * 3 + g.x) * 0.12, g.z); g.o.rotation.y = t * 2.5; if (D && g.o.visible && Math.abs(g.x - px) < 1.5 && Math.abs(g.z) < 2.4) { g.o.visible = false; drive.cb && drive.cb('gem'); } });
-  nitros.forEach((n) => { n.z += dz; if (jHide && n.z < jn.z + 12) n.o.visible = false; if (n.z > 12) { n.z = -420 - Math.random() * 320; n.x = LANES[Math.floor(Math.random() * 3)]; n.o.visible = true; } n.o.position.set(n.x, 1.0, n.z); n.o.rotation.y = t * 3; if (D && n.o.visible && Math.abs(n.x - px) < 1.6 && Math.abs(n.z) < 2.4) { n.o.visible = false; drive.nitro = 2.8; shake = 5; drive.cb && drive.cb('nitro'); } });
+  gems.forEach((g) => { g.z += dz; if (jHide && g.z < jn.z + 12) g.o.visible = false; if (g.z > 12) { g.z = -190 - Math.random() * 90; g.x = LANES[Math.floor(Math.random() * 3)] + (Math.random() - 0.5) * 2; g.o.visible = true; } g.o.position.set(g.x, g.z > -135 ? 0.9 + Math.sin(t * 3 + g.x) * 0.12 : -50, g.z); g.o.rotation.y = t * 2.5; if (D && g.o.visible && Math.abs(g.x - px) < 1.5 && Math.abs(g.z) < 2.4) { g.o.visible = false; drive.cb && drive.cb('gem'); } });
+  nitros.forEach((n) => { n.z += dz; if (jHide && n.z < jn.z + 12) n.o.visible = false; if (n.z > 12) { n.z = -420 - Math.random() * 320; n.x = LANES[Math.floor(Math.random() * 3)]; n.o.visible = true; } n.o.position.set(n.x, n.z > -135 ? 1.0 : -50, n.z); n.o.rotation.y = t * 3; if (D && n.o.visible && Math.abs(n.x - px) < 1.6 && Math.abs(n.z) < 2.4) { n.o.visible = false; drive.nitro = 2.8; shake = 5; drive.cb && drive.cb('nitro'); } });
 }
 function crash() { speed *= 0.5; shake = 16; drive.inv = 1.3; drive.nitro = 0; drive.cb && drive.cb('crash'); }
 
@@ -585,9 +585,9 @@ function ensureCar() {
   carMirror = new THREE.Group(); carMirror.userData.wheels = []; scene.add(carMirror);
   if (!roadGlow) {
     const mk = (col, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shared().glow, color: new THREE.Color(col).multiplyScalar(k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.renderOrder = 4; scene.add(m); return m; };
-    roadGlow = { tail: mk('#ff1020', 0.55), head: mk('#fff0c8', 0.5) };
+    roadGlow = { tail: mk('#ff1020', 0.28), head: mk('#fff0c8', 0.4) };
   }
-  roadGlow.tail.scale.set(3.4, 1, 5); roadGlow.tail.position.set(0, 0.035, car.userData.L / 2 + 1.6);
+  roadGlow.tail.scale.set(3, 1, 3.6); roadGlow.tail.position.set(0, 0.035, car.userData.L / 2 + 1.2);
   roadGlow.head.scale.set(6, 1, 12); roadGlow.head.position.set(0, 0.035, -car.userData.L / 2 - 6);
   const S = shared(), gl = (G.item(eq.glow) || {}).color;
   if (!shadowMesh) { shadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: S.glow, color: '#000000', transparent: true, opacity: 0.85, depthWrite: false })); shadowMesh.renderOrder = 3; scene.add(shadowMesh); }
