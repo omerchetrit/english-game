@@ -111,13 +111,11 @@ const TRIMS = {
 function prepModel(gltf, hero) {
   const root = gltf.scene, wrap = new THREE.Group(), inner = new THREE.Group();
   inner.add(root); wrap.add(inner); inner.rotation.y = Math.PI; wrap.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(wrap), c = box.getCenter(new THREE.Vector3());
+  const box = new THREE.Box3().setFromObject(wrap, true), c = box.getCenter(new THREE.Vector3()); // precise: rotated child nodes inflate the cheap box and would lift the car off the road
   inner.position.set(-c.x, -box.min.y, -c.z); wrap.updateMatrixWorld(true);
   const L = box.max.z - box.min.z; wrap.userData = { L, frontZ: -L / 2, model: true, wheels: [] };
-  if (hero) {
-    const wheels = []; root.traverse((o) => { if (/^Wheel(Front|Rear)[LR]$/.test(o.name)) wheels.push(o); });
-    wheels.forEach((w) => { const pc = new THREE.Box3().setFromObject(w).getCenter(new THREE.Vector3()), piv = new THREE.Group(); piv.name = 'wheel'; w.parent.add(piv); piv.position.copy(w.parent.worldToLocal(pc)); piv.updateMatrixWorld(true); piv.attach(w); });
-  }
+  // wheel nodes pivot at their axle and (after the build step) are unrotated, so they roll about local X
+  if (hero) root.traverse((o) => { if (/^Wheel(Front|Rear)[LR]$/.test(o.name)) { o.quaternion.identity(); o.name = 'wheel'; } });
   wrap.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; const m = o.material; if (m.map) m.map.anisotropy = 4; } });
   return wrap;
 }
@@ -540,8 +538,9 @@ function updateActors(dt, t, dz, px) {
   // traffic: same direction, slower; changes lane around roadworks; never two side by side (so one lane is always free)
   traffic.forEach((c) => {
     c.z += dz - c.v * dt;
-    if (c.z > 45 || c.z < -330) { c.z = c.z > 45 ? -200 - Math.random() * 110 : 40; c.lane = drive.on ? Math.floor(Math.random() * 3) : (Math.random() < 0.5 ? 0 : 2); c.x = LANES[c.lane]; c.v = 9 + Math.random() * 8; c.passed = false; }
+    if (c.z > 45 || c.z < -330) { c.z = c.z > 45 ? -200 - Math.random() * 110 : 40; c.lane = drive.on ? Math.floor(Math.random() * 3) : mode === 'show' ? 0 : (Math.random() < 0.5 ? 0 : 2); c.x = LANES[c.lane]; c.v = 9 + Math.random() * 8; c.passed = false; }
     if (!drive.on && c.lane === 1 && c.z > -60 && c.z < 30) c.lane = c.x < 0 ? 0 : 2; // keep the learning lane clear
+    if (!drive.on && mode === 'show' && c.lane !== 0) { if (c.z > -45) { c.z = -140 - Math.random() * 60; c.x = LANES[0]; } c.lane = 0; } // the showcase camera sits over the right lanes
     if (drive.on) works.forEach((w) => { if (w.lane === c.lane && c.z - w.z > 0 && c.z - w.z < 40) c.lane = c.lane === 1 ? (Math.random() < 0.5 ? 0 : 2) : 1; });
     traffic.forEach((o) => { if (o !== c && c.z > o.z && c.z - o.z < 20 && (o.lane !== c.lane || c.z - o.z < 9)) c.z += Math.min(6, c.v) * dt; });
     c.x += (LANES[c.lane] - c.x) * Math.min(1, dt * 1.5);

@@ -10,6 +10,8 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 async function build(out, { drop, ratio, error, tex, joinAll }) {
   const doc = await io.read('tools/CarConcept.src.glb');
   for (const n of doc.getRoot().listNodes()) { const name = n.getName() || ''; if (drop.some((d) => name.startsWith(d))) n.dispose(); }
+  // the source poses the wheels (front wheels steered, each wheel spun differently): straighten them so they can roll
+  for (const n of doc.getRoot().listNodes()) if (/^Wheel(Front|Rear)[LR]$/.test(n.getName() || '')) n.setRotation([0, 0, 0, 1]);
   // variants are not used at runtime (the game sets paint itself)
   for (const e of doc.getRoot().listExtensionsUsed()) if (e.extensionName === 'KHR_materials_variants') e.dispose();
   await MeshoptSimplifier.ready;
