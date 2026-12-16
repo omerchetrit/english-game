@@ -196,3 +196,6 @@ th{color:var(--mute);font-weight:500}
 .steer #sb{flex:.8;justify-content:center;padding:0 0 26px}
 .steer #sb span{display:grid;place-items:center;width:92px;height:72px;border-radius:22px;font-weight:900;font-size:20px;background:linear-gradient(135deg,rgba(255,157,46,.75),rgba(255,61,240,.75));border:2px solid rgba(255,255,255,.5);box-shadow:0 0 22px rgba(255,120,46,.5)}
 .steer #sb.on span{transform:scale(.93);box-shadow:0 0 40px #ffb02e;background:linear-gradient(135deg,#ffe86b,#ff7a2e);color:#2a1600}
+.typed .ghost{opacity:.35;color:var(--gold)}
+.typed.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}

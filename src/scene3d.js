@@ -120,10 +120,26 @@ function prepModel(gltf, hero) {
   wrap.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; const m = o.material; if (m.map) m.map.anisotropy = 4; } });
   return wrap;
 }
+// Load glTF-as-JSON from the page's own files, decode the embedded buffer ourselves and hand a GLB to the parser.
+// (The host's content policy blocks fetch() of data: and blob: URLs, which the stock loader path relies on.)
+function b64ToBytes(b64) { const bin = atob(b64), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+function loadGltfJson(url, onOk, onErr) {
+  fetch(url).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((json) => {
+    const uri = json.buffers[0].uri, bin = b64ToBytes(uri.slice(uri.indexOf(',') + 1)); delete json.buffers[0].uri;
+    const enc = new TextEncoder().encode(JSON.stringify(json)), jl = Math.ceil(enc.length / 4) * 4, bl = Math.ceil(bin.length / 4) * 4;
+    const glb = new Uint8Array(12 + 8 + jl + 8 + bl), dv = new DataView(glb.buffer);
+    dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, glb.length, true);
+    dv.setUint32(12, jl, true); dv.setUint32(16, 0x4e4f534a, true); glb.fill(0x20, 20, 20 + jl); glb.set(enc, 20);
+    dv.setUint32(20 + jl, bl, true); dv.setUint32(24 + jl, 0x004e4942, true); glb.set(bin, 28 + jl);
+    const ld = new GLTFLoader();
+    ld.register((parser) => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); return { name: 'SC_img_textures' }; }); // <img> instead of fetch(blob:)
+    ld.parse(glb.buffer, '', onOk, onErr);
+  }).catch(onErr);
+}
 function loadModels(done) {
-  const ld = new GLTFLoader(); let n = 0; const fin = () => { if (++n === 2) done(); };
-  ld.load('models/car.json', (g) => { try { MODELS.hero = prepModel(g, true); } catch (e) { console.warn(e); } fin(); }, undefined, fin);
-  ld.load('models/car-lod.json', (g) => { try { MODELS.lod = prepModel(g, false); } catch (e) { console.warn(e); } fin(); }, undefined, fin);
+  let n = 0; const fin = (e) => { if (e) console.warn('model load failed', e); if (++n === 2) done(); };
+  loadGltfJson('models/car.json', (g) => { try { MODELS.hero = prepModel(g, true); } catch (e) { console.warn(e); } fin(); }, fin);
+  loadGltfJson('models/car-lod.json', (g) => { try { MODELS.lod = prepModel(g, false); } catch (e) { console.warn(e); } fin(); }, fin);
 }
 const matCache = {};
 function trimMat(src, key, fn) { const k = src.uuid + key; if (!matCache[k]) { matCache[k] = src.clone(); fn(matCache[k]); bend(matCache[k]); } return matCache[k]; }

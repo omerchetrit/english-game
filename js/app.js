@@ -371,23 +371,21 @@
 
   function explain(it, typed, res) {
     var w = it.w, i = info(w), tagsHe = res.tags.map(function (t) { return G.TAGS[t] ? G.TAGS[t].he : ''; }).filter(Boolean);
-    var copy = '';
+    var copy = '', miss = 0;
     frame(it, '<div class="row" style="justify-content:center;gap:8px"><b>בוא נתקן ביחד</b><button class="btn cy" id="say" style="min-height:40px">' + I.speak + 'שמע</button></div>' +
       '<div class="diff">' + res.diff.map(function (d) { return '<span class="' + (d.s === 'ok' ? '' : d.s) + '">' + esc(d.c) + '</span>'; }).join('') + '</div>' +
       '<div class="row" style="justify-content:center"><span class="yours">' + esc(typed) + '</span>' + tagsHe.map(function (t) { return '<span class="chip">' + esc(t) + '</span>'; }).join('') + '</div>' +
       '<div class="small">' + esc(res.fb) + (i.memo ? '<br><b style="color:var(--gold)">טריק:</b> ' + esc(i.memo) : '') + '</div>' +
-      '<div class="small mute" style="text-align:center">עכשיו הקלד את <span class="en" style="color:var(--gold)">' + chunked(w) + '</span> פעם אחת:</div>' +
+      '<div class="small mute" style="text-align:center">עכשיו הקלד את <span class="en" style="color:var(--gold)">' + chunked(w) + '</span> אות אחרי אות:</div>' +
       '<div class="typed" id="typed"></div>' + keyboard(function (k) {
-        if (k === 'back') copy = copy.slice(0, -1);
-        else if (k === 'enter') return;
-        else if (copy.length < w.length) copy += k;
-        draw();
+        if (k === 'back' || k === 'enter') return;
+        if (k === w[copy.length]) { copy += k; miss = 0; draw(); }
+        else { miss++; G.sfx.bad(); var t = $('#typed'); t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); draw(); }
         if (copy === w) { keyHandler = null; G.sfx.good(); setTimeout(function () { advance(true); }, 500); }
-        else if (copy.length === w.length) { $('#typed').style.borderColor = 'var(--bad)'; }
       }));
     bindHear(w);
     G.say(w, true);
-    function draw() { var t = $('#typed'); t.style.borderColor = ''; t.innerHTML = esc(copy) + '<span class="caret"></span>'; }
+    function draw() { var t = $('#typed'); t.innerHTML = esc(copy) + '<span class="caret"></span>' + (miss >= 2 && copy.length < w.length ? '<span class="ghost">' + esc(w[copy.length]) + '</span>' : ''); }
     draw();
   }
 
