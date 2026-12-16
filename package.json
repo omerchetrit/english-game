@@ -5,7 +5,12 @@
     "build": "esbuild src/scene3d.js --bundle --minify --format=iife --outfile=js/scene3d.js"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "esbuild": "^0.24.0",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
     "three": "^0.170.0"
   }
 }

@@ -26,11 +26,11 @@
   // Catalog. tier: 1 small (100-200), 2 medium (400-800), 3 big (1500-2500), 4 legendary (not for sale: earned by mastery).
   // lvl = level needed; wk = week number (from first play) when it arrives in the shop (weekly drip of new items).
   G.CATALOG = [
-    { id: 'car_scooter', cat: 'car', he: 'מיני עירונית', price: 0, tier: 0 },
-    { id: 'car_coupe', cat: 'car', he: 'קופה רחוב', price: 150, tier: 1, lvl: 1 },
-    { id: 'car_hatch', cat: 'car', he: 'האצ׳ מהיר', price: 450, tier: 2, lvl: 2 },
-    { id: 'car_racer', cat: 'car', he: 'מרוצן ניאון', price: 700, tier: 2, lvl: 3 },
-    { id: 'car_muscle', cat: 'car', he: 'מאסל V8', price: 800, tier: 2, lvl: 4, wk: 1 },
+    { id: 'car_scooter', cat: 'car', he: 'סטריט', price: 0, tier: 0 },
+    { id: 'car_coupe', cat: 'car', he: 'ספורט שחור', price: 150, tier: 1, lvl: 1 },
+    { id: 'car_hatch', cat: 'car', he: 'דואו-טון', price: 450, tier: 2, lvl: 2 },
+    { id: 'car_racer', cat: 'car', he: 'רייסר', price: 700, tier: 2, lvl: 3 },
+    { id: 'car_muscle', cat: 'car', he: 'GT כרום', price: 800, tier: 2, lvl: 4, wk: 1 },
     { id: 'car_hover', cat: 'car', he: 'רכב ריחוף', price: 2200, tier: 3, lvl: 6, wk: 1 },
     { id: 'car_comet', cat: 'car', he: 'השביט הזהוב', price: 0, tier: 4, legend: 'master' },
 
@@ -55,7 +55,7 @@
     { id: 'city_sky', cat: 'city', he: 'גשר השחקים', price: 2500, tier: 3, lvl: 7, wk: 2 },
     { id: 'city_aurora', cat: 'city', he: 'הרי הזוהר', price: 0, tier: 4, legend: 'streak' }
   ];
-  G.CAT_HE = { car: 'רכבים', paint: 'צבע', glow: 'ניאון תחתון', city: 'שכונות' };
+  G.CAT_HE = { car: 'דגמים', paint: 'צבע', glow: 'ניאון תחתון', city: 'שכונות' };
   G.LEGEND_HE = {
     master: 'נפתח כשכל המילים ברשימה במצב "שולט"',
     paper: 'נפתח במבחן על דף עם 10/10 (או כל המילים נכונות)',

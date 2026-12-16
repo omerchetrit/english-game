@@ -56,3 +56,7 @@ python3 -m http.server 8000
 4. לעמוד בדרישות תוכנית Families (אפליקציה לילדים): מדיניות פרטיות, בלי פרסומות לא מאושרות.
 
 הערה: מחוץ ל-Claude אין גישה למאמן ה-AI. כדי שיעבוד ב-Play צריך שרת proxy קטן שמחזיק את מפתח ה-API, ולא לשים את המפתח בקוד.
+
+## קרדיטים
+- מודל הרכב: **Car Concept** מאת Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, מתוך [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), רישיון [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). המודל פושט והומר (`tools/build-models.mjs`); לוחית הרישוי והסמלים של Khronos הוסרו.
+- כל שאר הגרפיקה נוצרת בקוד.

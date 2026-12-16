@@ -483,7 +483,7 @@
     view.className = '';
     screen = 'shop'; G.sceneCruise(90); renderHud();
     var tabs = ['car', 'up', 'paint', 'glow', 'city', 'real'];
-    var names = { car: 'רכבים', up: 'שדרוגים', paint: 'צבע', glow: 'ניאון', city: 'שכונות', real: 'פרסים אמיתיים' };
+    var names = { car: 'דגמים', up: 'שדרוגים', paint: 'צבע', glow: 'ניאון', city: 'שכונות', real: 'פרסים אמיתיים' };
     var body = '';
     if (tab === 'real') {
       body = '<p class="small mute">פרסים שההורים הגדירו. כשמבקשים — המטבעות נשמרים בצד עד שההורה מאשר (ואם לא — הם חוזרים).</p><div class="stack">' +
@@ -868,7 +868,7 @@
       '<label class="row small"><input type="checkbox" id="ai" style="width:auto"' + (s.ai ? ' checked' : '') + '> ניתוח AI בסוף סבב (נשלחות רק המילים והטעויות, בלי שם ובלי פרטים אישיים)</label>' +
       '<label class="stack small">סיסמת הורים (4 ספרות ומעלה)<input id="pin" inputmode="numeric" value="' + esc(G.st.pin) + '"></label>' +
       '<button class="btn cy" id="svs">שמירה</button><hr style="border-color:rgba(255,255,255,.1);width:100%">' +
-      '<button class="btn" id="cp">העתקת גיבוי של ההתקדמות</button><button class="btn" id="rs">איפוס כל ההתקדמות</button><p class="note" id="msg"></p>';
+      '<button class="btn" id="cp">העתקת גיבוי של ההתקדמות</button><button class="btn" id="rs">איפוס כל ההתקדמות</button><p class="note" id="msg"></p><p class="note">מודל הרכב: "Car Concept" מאת Eric Chadwick, © Darmstadt Graphics Group GmbH, רישיון CC-BY 4.0 (עבר פישוט לדפדפן).</p>';
     $('#tv').onclick = function () { G.st.settings.voice = $('#vc').value; G.st.settings.rate = +$('#rt').value; G.say('neighbor'); };
     $('#svs').onclick = function () {
       s.prompt = $('#pm').value; s.rate = +$('#rt').value; s.voice = $('#vc').value; s.ai = $('#ai').checked;
