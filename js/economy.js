@@ -27,10 +27,10 @@
   // lvl = level needed; wk = week number (from first play) when it arrives in the shop (weekly drip of new items).
   G.CATALOG = [
     { id: 'car_scooter', cat: 'car', he: 'סטריט', price: 0, tier: 0 },
-    { id: 'car_coupe', cat: 'car', he: 'ספורט שחור', price: 150, tier: 1, lvl: 1 },
+    { id: 'car_coupe', cat: 'car', he: 'קופה קלאסית', price: 150, tier: 1, lvl: 1 },
     { id: 'car_hatch', cat: 'car', he: 'דואו-טון', price: 450, tier: 2, lvl: 2 },
-    { id: 'car_racer', cat: 'car', he: 'רייסר', price: 700, tier: 2, lvl: 3 },
-    { id: 'car_muscle', cat: 'car', he: 'GT כרום', price: 800, tier: 2, lvl: 4, wk: 1 },
+    { id: 'car_racer', cat: 'car', he: 'GT סופר-ספורט', price: 700, tier: 2, lvl: 3 },
+    { id: 'car_muscle', cat: 'car', he: 'קלאסית כרום', price: 800, tier: 2, lvl: 4, wk: 1 },
     { id: 'car_hover', cat: 'car', he: 'רכב ריחוף', price: 2200, tier: 3, lvl: 6, wk: 1 },
     { id: 'car_comet', cat: 'car', he: 'השביט הזהוב', price: 0, tier: 4, legend: 'master' },
 
@@ -139,7 +139,7 @@
   G.UPGRADES = [
     { id: 'engine', he: 'מנוע', desc: 'מהירות מרבית גבוהה יותר', prices: [120, 300, 650, 1200] },
     { id: 'tank', he: 'מיכל דלק', desc: 'כל רמה מוסיפה דקה למיכל', prices: [100, 250, 550, 1000] },
-    { id: 'tires', he: 'צמיגים', desc: 'היגוי חד יותר בפניות', prices: [90, 220, 480, 900] },
+    { id: 'tires', he: 'צמיגים', desc: 'אחיזה: לוקחים פניות מהר יותר', prices: [90, 220, 480, 900] },
     { id: 'bumper', he: 'פגוש מחוזק', desc: 'התנגשות מבזבזת פחות דלק', prices: [80, 200, 420, 800] },
     { id: 'eco', he: 'חיסכון בדלק', desc: 'המנוע שורף פחות דלק', prices: [110, 280, 600, 1100] }
   ];
@@ -153,7 +153,7 @@
   };
   G.driveSpec = function () {
     var c = G.fuelCfg();
-    return { top: 26 + 5 * G.upLvl('engine'), handling: 6.5 + 1.4 * G.upLvl('tires'), burn: 1 - 0.1 * G.upLvl('eco'), boostBurn: c.boostBurn, crash: c.crashSec * (1 - 0.2 * G.upLvl('bumper')) };
+    return { top: 26 + 5 * G.upLvl('engine'), grip: 22 + 3 * G.upLvl('tires'), burn: 1 - 0.1 * G.upLvl('eco'), boostBurn: c.boostBurn, crash: c.crashSec * (1 - 0.2 * G.upLvl('bumper')) };
   };
 
   // Parent-defined real-world rewards: coins are held when the child asks and refunded if the parent declines.

@@ -15,6 +15,11 @@
 - במטבעות קונים שדרוגים: מנוע, מיכל דלק, צמיגים, פגוש, חיסכון בדלק.
 - בנהיגה צוברים ניקוד ושיאים, לא מטבעות.
 
+## מנוע הנהיגה
+- מסלול אמיתי שנבנה תוך כדי נסיעה מקטעים ישרים וקשתות (פניות 90°, סיכות, עיקולי S). ההיגוי כולו בידי השחקן: מי שלא מסובב את ההגה נתקע בקיר.
+- חמישה נופים שמתחלפים כל כמה מאות מטרים: עיר, נמל, מדבר, יער מושלג וגשר בשמיים.
+- **נהיגה חופשית**: תנועה איטית, יהלומים וניטרו. **מרוץ**: 2 ק"מ מול 5 יריבים בשלוש רמות קושי.
+
 ## כלכלת המשחק (עקרונות)
 - מטבעות רק מתשובות נכונות. אין כסף אמיתי, אין קופסאות מזל, אין "רצף" שנמחק.
 - 3 סבבים ביום בתגמול מלא, אחר כך רבע (סימן עצירה בריא).
@@ -58,5 +63,7 @@ python3 -m http.server 8000
 הערה: מחוץ ל-Claude אין גישה למאמן ה-AI. כדי שיעבוד ב-Play צריך שרת proxy קטן שמחזיק את מפתח ה-API, ולא לשים את המפתח בקוד.
 
 ## קרדיטים
-- מודל הרכב: **Car Concept** מאת Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, מתוך [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), רישיון [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). המודל פושט והומר (`tools/build-models.mjs`); לוחית הרישוי והסמלים של Khronos הוסרו.
-- כל שאר הגרפיקה נוצרת בקוד.
+- **Car Concept** מאת Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, מתוך [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), רישיון [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). לוחית הרישוי והסמלים של Khronos הוסרו.
+- **Ferrari 458 Italia** מאת vicent091036 (CC-BY), מתוך דוגמאות three.js. שימו לב: זו רפליקה של רכב אמיתי. לשימוש משפחתי זה בסדר; לפני פרסום בחנות אפליקציות צריך להחליף אותה או לקבל רישוי מהיצרן.
+- **מכונית ספורט קלאסית וגלגל** מתוך [pmndrs/racing-game](https://github.com/pmndrs/racing-game), רישיון CC0.
+- כל המודלים עברו פישוט והמרה ב-`tools/build-models.mjs`. כל שאר הגרפיקה נוצרת בקוד.

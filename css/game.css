@@ -222,3 +222,8 @@ th{color:var(--mute);font-weight:500}
 button.chip{min-height:36px;cursor:pointer;color:inherit}
 .fuelpop{position:fixed;z-index:35;transform:translateX(-50%);font-weight:900;color:var(--ok);text-shadow:0 0 10px rgba(125,255,58,.7),0 2px 6px #000;pointer-events:none;animation:fpop 1.3s ease-out forwards;white-space:nowrap}
 @keyframes fpop{0%{opacity:0;margin-top:14px}20%{opacity:1;margin-top:0}75%{opacity:1}100%{opacity:0;margin-top:-10px}}
+
+/* race + boost feel */
+.dmsg.count{font-family:"Bungee",sans-serif;font-size:110px;top:22%;color:#fff;text-shadow:0 0 30px var(--gold),0 4px 14px #000}
+#view.drive::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .18s;background:radial-gradient(ellipse at 50% 55%,rgba(0,0,0,0) 38%,rgba(120,220,255,.16) 70%,rgba(255,255,255,.34) 100%),repeating-conic-gradient(from 0deg at 50% 55%,rgba(255,255,255,0) 0deg 5deg,rgba(255,255,255,.09) 5.5deg 6deg);-webkit-mask-image:radial-gradient(ellipse at 50% 55%,transparent 30%,#000 80%);mask-image:radial-gradient(ellipse at 50% 55%,transparent 30%,#000 80%)}
+#view.drive.boosting::after{opacity:1}
