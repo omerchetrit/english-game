@@ -66,4 +66,5 @@ python3 -m http.server 8000
 - **Car Concept** מאת Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, מתוך [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), רישיון [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). לוחית הרישוי והסמלים של Khronos הוסרו.
 - **Ferrari 458 Italia** מאת vicent091036 (CC-BY), מתוך דוגמאות three.js. שימו לב: זו רפליקה של רכב אמיתי. לשימוש משפחתי זה בסדר; לפני פרסום בחנות אפליקציות צריך להחליף אותה או לקבל רישוי מהיצרן.
 - **מכונית ספורט קלאסית וגלגל** מתוך [pmndrs/racing-game](https://github.com/pmndrs/racing-game), רישיון CC0.
+- **תאורת סביבה**: שלושה צילומי HDR מ-[Poly Haven](https://polyhaven.com) (CC0): moonless_golf, venice_sunset, spruit_sunrise, מוקטנים ב-`tools/build-env.mjs`.
 - כל המודלים עברו פישוט והמרה ב-`tools/build-models.mjs`. כל שאר הגרפיקה נוצרת בקוד.
