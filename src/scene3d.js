@@ -352,7 +352,7 @@ function buildWorld() {
   // lights
   grp.add(new THREE.HemisphereLight(city.amb, '#05040a', 0.6));
   const moon = new THREE.DirectionalLight(city.sun ? '#ffb080' : '#9fb0ff', city.sun ? 2.2 : 1.6); moon.position.set(-30, 40, -40); grp.add(moon);
-  const key = shadowLight('#ffe8d0', 1.5); key.position.set(26, 34, 30); key.shadow.camera.left = key.shadow.camera.bottom = -24; key.shadow.camera.right = key.shadow.camera.top = 24; key.shadow.camera.far = 120; key.castShadow = qLevel < 2; grp.add(key); grp.add(key.target); world.key = key;
+  const key = shadowLight('#ffe8d0', 1.5); key.position.set(26, 34, 30); key.shadow.camera.left = key.shadow.camera.bottom = -24; key.shadow.camera.right = key.shadow.camera.top = 24; key.shadow.camera.far = 120; key.castShadow = qLevel < 1; grp.add(key); grp.add(key.target); world.key = key;
   // road (wet: semi-transparent over mirrored world)
   const roadTex = canvasTex(256, 1024, (x, w, h) => {
     x.fillStyle = '#1b1b22'; x.fillRect(0, 0, w, h);
@@ -636,6 +636,7 @@ function ensureCar() {
   carKey = key;
   [car, carMirror].forEach((c) => { if (c) { scene.remove(c); disposeCar(c); } });
   car = buildCar(eq); scene.add(car);
+  if (qLevel > 0) car.traverse((o) => { if (o.isMesh) o.castShadow = false; }); // phones: the detailed car keeps its soft contact shadow only
   carMirror = new THREE.Group(); carMirror.userData.wheels = []; scene.add(carMirror);
   if (!roadGlow) {
     const mk = (col, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shared().glow, color: new THREE.Color(col).multiplyScalar(k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.renderOrder = 4; scene.add(m); return m; };
@@ -656,7 +657,7 @@ function ensureCar() {
 
 function setQuality(l) {
   qLevel = l; quality = [1.5, 1.15, 1, 0.8][l]; world.lowQ = l >= 1;
-  if (world.key) world.key.castShadow = l < 2; SUN.forEach((x) => { x.castShadow = l < 2; x.shadow.mapSize.set(l === 0 ? 2048 : 1024, l === 0 ? 2048 : 1024); if (x.shadow.map) { x.shadow.map.dispose(); x.shadow.map = null; } });
+  if (world.key) world.key.castShadow = l < 1; if (l > 0 && car) car.traverse((o) => { if (o.isMesh) o.castShadow = false; }); SUN.forEach((x) => { x.castShadow = l < 2; x.shadow.mapSize.set(l === 0 ? 2048 : 1024, l === 0 ? 2048 : 1024); if (x.shadow.map) { x.shadow.map.dispose(); x.shadow.map = null; } });
   if (bloom) bloom.enabled = l < 2; if (grainPass) grainPass.enabled = l < 2;
   if (l >= 1 && scene && staticEnv) scene.environment = staticEnv;
   if (renderer) resize();
