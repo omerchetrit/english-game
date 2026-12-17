@@ -1,0 +1,254 @@
+{
+ "sky": {
+  "city": {
+   "file": "sky-city.jpg",
+   "env": "env-city.json",
+   "crop": 0.625,
+   "fog": "#b4aabe",
+   "sun": [
+    -0.432,
+    0.307,
+    -0.848
+   ],
+   "source": "qwantani_dusk_2_puresky"
+  },
+  "harbor": {
+   "file": "sky-harbor.jpg",
+   "env": "env-harbor.json",
+   "crop": 0.625,
+   "fog": "#3b7eb4",
+   "sun": [
+    -0.432,
+    0.308,
+    -0.848
+   ],
+   "source": "golden_bay"
+  },
+  "desert": {
+   "file": "sky-desert.jpg",
+   "env": "env-desert.json",
+   "crop": 0.625,
+   "fog": "#a7c4dd",
+   "sun": [
+    -0.443,
+    0.218,
+    -0.87
+   ],
+   "source": "goegap_road"
+  },
+  "forest": {
+   "file": "sky-forest.jpg",
+   "env": "env-forest.json",
+   "crop": 0.625,
+   "fog": "#5f5856",
+   "sun": [
+    -0.344,
+    0.652,
+    -0.676
+   ],
+   "source": "rogland_clear_night"
+  },
+  "sky": {
+   "file": "sky-sky.jpg",
+   "env": "env-sky.json",
+   "crop": 0.625,
+   "fog": "#9f99ac",
+   "sun": [
+    -0.443,
+    0.218,
+    -0.87
+   ],
+   "source": "belfast_sunset_puresky"
+  }
+ },
+ "tex": {
+  "asphalt": {
+   "d": "asphalt_d.jpg",
+   "n": "asphalt_n.jpg",
+   "arm": "asphalt_arm.jpg",
+   "source": "asphalt_04"
+  },
+  "sand": {
+   "d": "sand_d.jpg",
+   "n": "sand_n.jpg",
+   "arm": null,
+   "source": "aerial_sand"
+  },
+  "snow": {
+   "d": "snow_d.jpg",
+   "n": "snow_n.jpg",
+   "arm": null,
+   "source": "snow_field_aerial"
+  },
+  "pave": {
+   "d": "pave_d.jpg",
+   "n": "pave_n.jpg",
+   "arm": null,
+   "source": "concrete_pavement"
+  },
+  "cont": {
+   "d": "cont_d.jpg",
+   "n": "cont_n.jpg",
+   "arm": null,
+   "source": "CorrugatedSteel009"
+  }
+ },
+ "fac": [
+  {
+   "id": "facade018c",
+   "d": "facade018c_d.jpg",
+   "e": "facade018c_e.jpg",
+   "n": "facade018c_n.jpg",
+   "tile": [
+    19.5,
+    19.5
+   ],
+   "cols": 6,
+   "rows": 6,
+   "emi": 1,
+   "tall": false
+  },
+  {
+   "id": "facade019c",
+   "d": "facade019c_d.jpg",
+   "e": "facade019c_e.jpg",
+   "n": "facade019c_n.jpg",
+   "tile": [
+    19.5,
+    19.5
+   ],
+   "cols": 6,
+   "rows": 6,
+   "emi": 1,
+   "tall": false
+  },
+  {
+   "id": "facade020c",
+   "d": "facade020c_d.jpg",
+   "e": "facade020c_e.jpg",
+   "n": "facade020c_n.jpg",
+   "tile": [
+    19.5,
+    19.5
+   ],
+   "cols": 6,
+   "rows": 6,
+   "emi": 1,
+   "tall": false
+  },
+  {
+   "id": "facade021c",
+   "d": "facade021c_d.jpg",
+   "e": "facade021c_e.jpg",
+   "n": "facade021c_n.jpg",
+   "tile": [
+    36,
+    66
+   ],
+   "cols": 12,
+   "rows": 22,
+   "emi": 2.4,
+   "tall": true
+  },
+  {
+   "id": "facade023c",
+   "d": "facade023c_d.jpg",
+   "e": "facade023c_e.jpg",
+   "n": "facade023c_n.jpg",
+   "tile": [
+    30,
+    46
+   ],
+   "cols": 10,
+   "rows": 14,
+   "emi": 1.8,
+   "tall": true
+  },
+  {
+   "id": "facade024c",
+   "d": "facade024c_d.jpg",
+   "e": "facade024c_e.jpg",
+   "n": "facade024c_n.jpg",
+   "tile": [
+    28,
+    52
+   ],
+   "cols": 8,
+   "rows": 16,
+   "emi": 2.6,
+   "tall": true
+  },
+  {
+   "id": "facade017",
+   "d": "facade017_d.jpg",
+   "e": "facade017_e.jpg",
+   "n": "facade017_n.jpg",
+   "tile": [
+    28,
+    30
+   ],
+   "cols": 9,
+   "rows": 9,
+   "emi": 1.6,
+   "tall": false
+  }
+ ],
+ "imp": {
+  "jacaranda": {
+   "c": "imp-jacaranda_c.jpg",
+   "a": "imp-jacaranda_a.png",
+   "h": 12,
+   "w": 16.17,
+   "source": "jacaranda_tree"
+  },
+  "island": {
+   "c": "imp-island_c.jpg",
+   "a": "imp-island_a.png",
+   "h": 7.5,
+   "w": 13.28,
+   "source": "island_tree_02"
+  },
+  "fir1": {
+   "c": "imp-fir1_c.jpg",
+   "a": "imp-fir1_a.png",
+   "h": 8,
+   "w": 8.6,
+   "source": "fir_sapling"
+  },
+  "fir2": {
+   "c": "imp-fir2_c.jpg",
+   "a": "imp-fir2_a.png",
+   "h": 6.5,
+   "w": 7.41,
+   "source": "fir_sapling"
+  },
+  "pine1": {
+   "c": "imp-pine1_c.jpg",
+   "a": "imp-pine1_a.png",
+   "h": 7.5,
+   "w": 5.03,
+   "source": "pine_sapling_small"
+  },
+  "pine2": {
+   "c": "imp-pine2_c.jpg",
+   "a": "imp-pine2_a.png",
+   "h": 6,
+   "w": 4.05,
+   "source": "pine_sapling_small"
+  },
+  "quiver1": {
+   "c": "imp-quiver1_c.jpg",
+   "a": "imp-quiver1_a.png",
+   "h": 4.8,
+   "w": 2.28,
+   "source": "quiver_tree_01"
+  },
+  "quiver2": {
+   "c": "imp-quiver2_c.jpg",
+   "a": "imp-quiver2_a.png",
+   "h": 4,
+   "w": 2.45,
+   "source": "quiver_tree_02"
+  }
+ }
+}

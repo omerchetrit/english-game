@@ -42,6 +42,7 @@
 | `js/store.js` | מצב, שמירה (localStorage + ענן ב-artifact), סולם למידה |
 | `js/economy.js` | תגמולים, חנות, דרגות, משימות, פרסים אמיתיים |
 | `src/scene3d.js` → `js/scene3d.js` | העולם התלת-ממדי (three.js): עיר, כביש רטוב, רכבים. בנייה: `npm install && npm run build` |
+| `assets/` | שמיים מצולמים, מפות תאורה, חומרים (אספלט, חול, שלג), חזיתות בניינים ועצים. נבנה ב-`tools/build-assets.mjs` ו-`tools/build-impostors.mjs` |
 | `js/scene.js` | גרסת דו-ממד, גיבוי למכשירים בלי WebGL |
 | `js/audio.js` | הקראה (Web Speech / קול Claude) ואפקטים |
 | `js/coach.js` | שיחות עם Claude ודוח מקומי |
@@ -66,5 +67,7 @@ python3 -m http.server 8000
 - **Car Concept** מאת Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, מתוך [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), רישיון [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). לוחית הרישוי והסמלים של Khronos הוסרו.
 - **Ferrari 458 Italia** מאת vicent091036 (CC-BY), מתוך דוגמאות three.js. שימו לב: זו רפליקה של רכב אמיתי. לשימוש משפחתי זה בסדר; לפני פרסום בחנות אפליקציות צריך להחליף אותה או לקבל רישוי מהיצרן.
 - **מכונית ספורט קלאסית וגלגל** מתוך [pmndrs/racing-game](https://github.com/pmndrs/racing-game), רישיון CC0.
-- **תאורת סביבה**: שלושה צילומי HDR מ-[Poly Haven](https://polyhaven.com) (CC0): moonless_golf, venice_sunset, spruit_sunrise, מוקטנים ב-`tools/build-env.mjs`.
-- כל המודלים עברו פישוט והמרה ב-`tools/build-models.mjs`. כל שאר הגרפיקה נוצרת בקוד.
+- **שמיים ותאורה**: חמש פנורמות מצולמות מ-[Poly Haven](https://polyhaven.com) (CC0): qwantani_dusk_2_puresky, golden_bay, goegap_road, rogland_clear_night, belfast_sunset_puresky. הצילום משמש גם כשמיים הנראים וגם כמקור התאורה וההשתקפויות.
+- **חומרים**: אספלט, חול, שלג ומדרכה מ-Poly Haven (asphalt_04, aerial_sand, snow_field_aerial, concrete_pavement); חזיתות בניינים ופח גלי מ-[ambientCG](https://ambientcg.com) (Facade017-024, CorrugatedSteel009). הכול CC0. הכנה: `tools/build-assets.mjs`.
+- **עצים**: סריקות תלת-ממד מ-Poly Haven (jacaranda_tree, island_tree_02, fir_sapling, pine_sapling_small, quiver_tree_01/02, CC0), שמצולמות מראש משני כיוונים לכרטיסים קלים (`tools/build-impostors.mjs`), כדי שגם טלפון יצייר יער שלם.
+- מודלי הרכבים עברו פישוט והמרה ב-`tools/build-models.mjs`. קובצי המקור הכבדים לא נשמרים ב-git (`tools/src/`).
